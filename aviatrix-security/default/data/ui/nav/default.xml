@@ -1,7 +1,9 @@
 <nav search_view="search" color="transparent">
   <view name="overview" default="true" />
-  <view name="crypto_posture" />
-  <view name="vendor_followup" />
+  <collection label="Crypto">
+    <view name="crypto_posture" />
+    <view name="vendor_followup" />
+  </collection>
   <collection label="Security">
     <view name="traffic_analysis" />
     <view name="threat_detection" />
