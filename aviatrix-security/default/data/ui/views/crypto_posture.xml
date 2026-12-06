@@ -873,7 +873,7 @@
       "name": "ds_5",
       "options": {
         "extend": "ds_tls_base",
-        "query": "| where tls_parse_confidence!=\"low\"\n| stats sum(count) as n sum(eval(if(tls_posture==\"pqc_ready\", count, 0))) as r\n| eval value=if(n>0, round(r*100/n, 1), 0)"
+        "query": "| where tls_parse_confidence!=\"low\"\n| stats count as rows sum(count) as n sum(eval(if(tls_posture==\"pqc_ready\", count, 0))) as r\n| eval value=if(coalesce(n, 0)>0, round(r*100/n, 1), 0)"
       }
     },
     "ds_6": {
@@ -889,7 +889,7 @@
       "name": "ds_7",
       "options": {
         "extend": "ds_tls_base",
-        "query": "| stats sum(eval(if(ech==\"yes\", count, 0))) as value"
+        "query": "| stats count as rows sum(eval(if(ech==\"yes\", count, 0))) as value | eval value=coalesce(value, 0)"
       }
     },
     "ds_8": {

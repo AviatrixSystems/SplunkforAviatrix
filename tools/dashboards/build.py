@@ -767,13 +767,13 @@ def crypto():
                    description="Distinct clients (lookup name, else IP)")),
           (2, stat("Post-quantum ready connections", d.chain(base, r"""
 | where tls_parse_confidence!="low"
-| stats sum(count) as n sum(eval(if(tls_posture=="pqc_ready", count, 0))) as r
-| eval value=if(n>0, round(r*100/n, 1), 0)"""), color=POSTURE_COLORS["Post-quantum ready"], unit="%", precision=1,
+| stats count as rows sum(count) as n sum(eval(if(tls_posture=="pqc_ready", count, 0))) as r
+| eval value=if(coalesce(n, 0)>0, round(r*100/n, 1), 0)"""), color=POSTURE_COLORS["Post-quantum ready"], unit="%", precision=1,
                    description="Hybrid ML-KEM key share offered; high-confidence records only")),
           (2, stat("Workloads offering legacy TLS", d.chain(base, r"""
 | where tls_posture=="legacy"
 | stats dc(workload) as value"""), alert_color=BLOCKED, description="SSLv3, TLS 1.0/1.1 or a weak cipher")),
-          (2, stat("ECH connections", d.chain(base, '| stats sum(eval(if(ech=="yes", count, 0))) as value'),
+          (2, stat("ECH connections", d.chain(base, '| stats count as rows sum(eval(if(ech=="yes", count, 0))) as value | eval value=coalesce(value, 0)'),
                    description="Encrypted ClientHello (L7 only): the real SNI is hidden")),
           (2, stat("Dependencies", d.chain(base, "| stats dc(dependency) as value"),
                    description="Distinct services reached: owned, cloud and third-party")),
