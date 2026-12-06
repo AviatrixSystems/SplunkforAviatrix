@@ -1497,7 +1497,7 @@
       "name": "ds_28",
       "options": {
         "extend": "ds_tls_pairs",
-        "query": "| where match(fix, \"^(Upgrade client|Fix client)\")\n| eval fixed=if(fix==\"Fix client config for this endpoint\", 1, 0)\n| stats dc(tls_stack) as Stacks dc(dependency) as Endpoints sum(Connections) as Connections min(pair_level) as worst max(host_best) as best max(fixed) as cfg values(fix) as fixes first(owner) as Owner by workload app\n| eval \"Weakest offer\"=`aviatrix_tls_level_label(worst)`, \"Best offer anywhere\"=`aviatrix_tls_level_label(best)`, Action=case(best>=3 AND cfg==1, \"Fix per-endpoint TLS config\", best>=3, \"Upgrade the lagging stack\", 1=1, \"Upgrade TLS library / runtime\")\n| sort 0 worst - Connections\n| rename workload as Client, app as Application\n| table Client Application Owner Action \"Weakest offer\" \"Best offer anywhere\" Stacks Endpoints Connections"
+        "query": "| where match(fix, \"^(Upgrade client|Fix client)\")\n| eval fixed=if(fix==\"Fix client config for this endpoint\", 1, 0)\n| stats dc(tls_stack) as Stacks dc(dependency) as Endpoints sum(Connections) as Connections min(pair_level) as worst max(host_best) as best max(fixed) as cfg values(fix) as fixes first(owner) as Owner by workload app\n| eval \"Weakest offer\"=`aviatrix_tls_level_label(worst)`, \"Best offer anywhere\"=`aviatrix_tls_level_label(best)`, Action=case(best>=3 AND cfg==1, \"Fix endpoint config\", best>=3, \"Upgrade lagging stack\", 1=1, \"Upgrade TLS library\")\n| sort 0 worst - Connections\n| rename workload as Client, app as Application\n| table Client Owner Action \"Weakest offer\" \"Best offer anywhere\" Endpoints Connections"
       }
     },
     "ds_29": {
@@ -1505,7 +1505,7 @@
       "name": "ds_29",
       "options": {
         "extend": "ds_tls_pairs",
-        "query": "| where fix==\"Check endpoint\"\n| stats dc(workload) as Callers sum(Connections) as Connections max(endpoint_best) as eb max(host_best) as hb values(fix_confidence) as conf first(kind) as Kind values(workload) as callers by dependency\n| eval \"Best offer here\"=`aviatrix_tls_level_label(eb)`, \"Callers offer elsewhere\"=`aviatrix_tls_level_label(hb)`, Confidence=case(isnotnull(mvfind(conf, \"high\")), \"high\", isnotnull(mvfind(conf, \"medium\")), \"medium\", 1=1, \"low\"), \"Calling workloads\"=mvjoin(mvindex(callers, 0, 2), \", \").if(mvcount(callers)>3, \" +\".(mvcount(callers)-3), \"\")\n| sort 0 - Callers - Connections\n| rename dependency as Endpoint\n| table Endpoint Kind Callers \"Calling workloads\" \"Best offer here\" \"Callers offer elsewhere\" Confidence Connections"
+        "query": "| where fix==\"Check endpoint\"\n| stats dc(workload) as Callers sum(Connections) as Connections max(endpoint_best) as eb max(host_best) as hb values(fix_confidence) as conf first(kind) as Kind values(workload) as callers by dependency\n| eval \"Best offer here\"=`aviatrix_tls_level_label(eb)`, \"Callers offer elsewhere\"=`aviatrix_tls_level_label(hb)`, Confidence=case(isnotnull(mvfind(conf, \"high\")), \"high\", isnotnull(mvfind(conf, \"medium\")), \"medium\", 1=1, \"low\"), \"Calling workloads\"=mvjoin(mvindex(callers, 0, 2), \", \").if(mvcount(callers)>3, \" +\".(mvcount(callers)-3), \"\")\n| sort 0 - Callers - Connections\n| rename dependency as Endpoint\n| table Endpoint Kind Callers \"Calling workloads\" \"Best offer here\" \"Callers offer elsewhere\" Confidence"
       }
     },
     "ds_tls_new": {

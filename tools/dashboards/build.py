@@ -853,10 +853,10 @@ def crypto():
 | where match(fix, "^(Upgrade client|Fix client)")
 | eval fixed=if(fix=="Fix client config for this endpoint", 1, 0)
 | stats dc(tls_stack) as Stacks dc(dependency) as Endpoints sum(Connections) as Connections min(pair_level) as worst max(host_best) as best max(fixed) as cfg values(fix) as fixes first(owner) as Owner by workload app
-| eval "Weakest offer"=`aviatrix_tls_level_label(worst)`, "Best offer anywhere"=`aviatrix_tls_level_label(best)`, Action=case(best>=3 AND cfg==1, "Fix per-endpoint TLS config", best>=3, "Upgrade the lagging stack", 1=1, "Upgrade TLS library / runtime")
+| eval "Weakest offer"=`aviatrix_tls_level_label(worst)`, "Best offer anywhere"=`aviatrix_tls_level_label(best)`, Action=case(best>=3 AND cfg==1, "Fix endpoint config", best>=3, "Upgrade lagging stack", 1=1, "Upgrade TLS library")
 | sort 0 worst - Connections
 | rename workload as Client, app as Application
-| table Client Application Owner Action "Weakest offer" "Best offer anywhere" Stacks Endpoints Connections"""),
+| table Client Owner Action "Weakest offer" "Best offer anywhere" Endpoints Connections"""),
                     count=8, colored={"Weakest offer": POSTURE_TEXT, "Best offer anywhere": POSTURE_TEXT},
                     description="Client-side work, ranked by weakest offer then volume",
                     drilldown=set_tokens(("workload", "Client")))),
@@ -866,7 +866,7 @@ def crypto():
 | eval "Best offer here"=`aviatrix_tls_level_label(eb)`, "Callers offer elsewhere"=`aviatrix_tls_level_label(hb)`, Confidence=case(isnotnull(mvfind(conf, "high")), "high", isnotnull(mvfind(conf, "medium")), "medium", 1=1, "low"), "Calling workloads"=mvjoin(mvindex(callers, 0, 2), ", ").if(mvcount(callers)>3, " +".(mvcount(callers)-3), "")
 | sort 0 - Callers - Connections
 | rename dependency as Endpoint
-| table Endpoint Kind Callers "Calling workloads" "Best offer here" "Callers offer elsewhere" Confidence Connections"""),
+| table Endpoint Kind Callers "Calling workloads" "Best offer here" "Callers offer elsewhere" Confidence"""),
                     count=8, colored={"Best offer here": POSTURE_TEXT, "Callers offer elsewhere": POSTURE_TEXT, "Confidence": FIX_TEXT},
                     description="Every caller offers this endpoint less than it offers elsewhere: likely an endpoint constraint. Ask its owner or vendor.",
                     drilldown=set_tokens(("dependency", "Endpoint")))))
