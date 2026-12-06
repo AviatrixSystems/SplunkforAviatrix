@@ -1,13 +1,11 @@
 <nav search_view="search" color="transparent">
   <view name="overview" default="true" />
-  <collection label="Crypto">
-    <view name="crypto_posture" />
-  </collection>
   <collection label="Security">
     <view name="traffic_analysis" />
     <view name="threat_detection" />
     <view name="policy_enforcement" />
     <view name="vpn_sessions" />
+    <view name="crypto_posture" />
   </collection>
   <collection label="Operations">
     <view name="gateway_health" />
