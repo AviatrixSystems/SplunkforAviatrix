@@ -840,20 +840,20 @@ def crypto():
     FIX_TEXT = {"Check endpoint": "#fab219", "Upgrade client": "#ff8a85", "Fix client config for this endpoint": "#f4a27f",
                 "Upgrade client (endpoint unverified)": "#ff8a85", "None needed": "#4cc94c",
                 "high": "#c3c2b7", "medium": "#c3c2b7", "low": "#898781"}
-    d.section("Connections and likely fix",
+    d.section("Connections and likely fix (inferred)",
               "A crypto inventory is a client and what it connects to. For each pair: what the client offers, the strongest offer any "
               "caller sends that endpoint, and the likely fix. If other callers offer the endpoint more, the client is behind; if nobody "
               "does but this client does elsewhere, check the endpoint. Inferred from client offers only.")
     d.row(440, (12, table("Connection inventory", d.chain(pairs, r"""
 | eval "Client offer"=`aviatrix_tls_level_label(pair_level)`, "Best offer to endpoint"=`aviatrix_tls_level_label(endpoint_best)`, Gateway=mvjoin(gw, ", "), "Last seen"=strftime(last, "%Y-%m-%d %H:%M"), _r=""" + FIX_RANK + r"""
 | sort 0 _r - Connections
-| rename client as "Client IP", tls_stack as Stack, endpoint as Endpoint, zone as Zone, endpoint_callers as Callers, fix as "Likely fix", fix_confidence as Confidence, why as Why
-| table "Client IP" Gateway Stack Endpoint Zone "Client offer" "Best offer to endpoint" Callers "Likely fix" Confidence Why Connections "Last seen" """),
-        count=10, colored={"Client offer": POSTURE_TEXT, "Best offer to endpoint": POSTURE_TEXT, "Likely fix": FIX_TEXT, "Confidence": FIX_TEXT},
+| rename client as "Client IP", tls_stack as Stack, endpoint as Endpoint, zone as Zone, endpoint_callers as Callers, fix as "Likely fix (inferred)", fix_confidence as Confidence, why as Why
+| table "Client IP" Gateway Stack Endpoint Zone "Client offer" "Best offer to endpoint" Callers "Likely fix (inferred)" Confidence Why Connections "Last seen" """),
+        count=10, colored={"Client offer": POSTURE_TEXT, "Best offer to endpoint": POSTURE_TEXT, "Likely fix (inferred)": FIX_TEXT, "Confidence": FIX_TEXT},
         description="Stack = short id of the client's TLS offer. Click a row to focus on that client.",
         drilldown=set_tokens(("client", "Client IP")))))
     d.row(340,
-          (6, table("Clients to upgrade", d.chain(pairs, r"""
+          (6, table("Clients to upgrade (inferred)", d.chain(pairs, r"""
 | where match(fix, "^(Upgrade client|Fix client)")
 | eval cfgfix=if(fix=="Fix client config for this endpoint", 1, 0)
 | stats dc(endpoint) as Endpoints sum(Connections) as Connections min(pair_level) as worst max(host_best) as best max(cfgfix) as cfg values(gw) as gw by client
@@ -864,7 +864,7 @@ def crypto():
                     count=8, colored={"Weakest offer": POSTURE_TEXT, "Best offer anywhere": POSTURE_TEXT},
                     description="Client-side work, ranked by weakest offer then volume",
                     drilldown=set_tokens(("client", "Client IP")))),
-          (6, table("Endpoints to check", d.chain(pairs, r"""
+          (6, table("Endpoints to check (inferred)", d.chain(pairs, r"""
 | where fix=="Check endpoint"
 | stats dc(client) as Callers sum(Connections) as Connections max(endpoint_best) as eb max(host_best) as hb values(fix_confidence) as conf first(zone) as Zone values(client) as callers by endpoint
 | eval "Best offer here"=`aviatrix_tls_level_label(eb)`, "Callers offer elsewhere"=`aviatrix_tls_level_label(hb)`, Confidence=case(isnotnull(mvfind(conf, "high")), "high", isnotnull(mvfind(conf, "medium")), "medium", 1=1, "low"), "Calling clients"=mvjoin(mvindex(callers, 0, 2), ", ").if(mvcount(callers)>3, " +".(mvcount(callers)-3), "")

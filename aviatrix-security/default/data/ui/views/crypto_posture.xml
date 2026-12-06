@@ -531,7 +531,7 @@
     "viz_section_26": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "#### CONNECTIONS AND LIKELY FIX\nA crypto inventory is a client and what it connects to. For each pair: what the client offers, the strongest offer any caller sends that endpoint, and the likely fix. If other callers offer the endpoint more, the client is behind; if nobody does but this client does elsewhere, check the endpoint. Inferred from client offers only.",
+        "markdown": "#### CONNECTIONS AND LIKELY FIX (INFERRED)\nA crypto inventory is a client and what it connects to. For each pair: what the client offers, the strongest offer any caller sends that endpoint, and the likely fix. If other callers offer the endpoint more, the client is behind; if nobody does but this client does elsewhere, check the endpoint. Inferred from client offers only.",
         "fontColor": "#c3c2b7",
         "fontSize": "custom",
         "customFontSize": 13,
@@ -557,8 +557,8 @@
           "Best offer to endpoint": {
             "rowColors": "> table | seriesByName(\"Best offer to endpoint\") | matchValue(colors1)"
           },
-          "Likely fix": {
-            "rowColors": "> table | seriesByName(\"Likely fix\") | matchValue(colors2)"
+          "Likely fix (inferred)": {
+            "rowColors": "> table | seriesByName(\"Likely fix (inferred)\") | matchValue(colors2)"
           },
           "Confidence": {
             "rowColors": "> table | seriesByName(\"Confidence\") | matchValue(colors3)"
@@ -744,7 +744,7 @@
     },
     "viz_31": {
       "type": "splunk.table",
-      "title": "Clients to upgrade",
+      "title": "Clients to upgrade (inferred)",
       "dataSources": {
         "primary": "ds_29"
       },
@@ -874,7 +874,7 @@
     },
     "viz_32": {
       "type": "splunk.table",
-      "title": "Endpoints to check",
+      "title": "Endpoints to check (inferred)",
       "dataSources": {
         "primary": "ds_30"
       },
@@ -1529,7 +1529,7 @@
       "name": "ds_27",
       "options": {
         "extend": "ds_tls_pairs",
-        "query": "| eval \"Client offer\"=`aviatrix_tls_level_label(pair_level)`, \"Best offer to endpoint\"=`aviatrix_tls_level_label(endpoint_best)`, Gateway=mvjoin(gw, \", \"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\"), _r=case(fix==\"Check endpoint\", 0, fix==\"Upgrade client\", 1, fix==\"Fix client config for this endpoint\", 2, fix==\"Upgrade client (endpoint unverified)\", 3, 1=1, 4)\n| sort 0 _r - Connections\n| rename client as \"Client IP\", tls_stack as Stack, endpoint as Endpoint, zone as Zone, endpoint_callers as Callers, fix as \"Likely fix\", fix_confidence as Confidence, why as Why\n| table \"Client IP\" Gateway Stack Endpoint Zone \"Client offer\" \"Best offer to endpoint\" Callers \"Likely fix\" Confidence Why Connections \"Last seen\""
+        "query": "| eval \"Client offer\"=`aviatrix_tls_level_label(pair_level)`, \"Best offer to endpoint\"=`aviatrix_tls_level_label(endpoint_best)`, Gateway=mvjoin(gw, \", \"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\"), _r=case(fix==\"Check endpoint\", 0, fix==\"Upgrade client\", 1, fix==\"Fix client config for this endpoint\", 2, fix==\"Upgrade client (endpoint unverified)\", 3, 1=1, 4)\n| sort 0 _r - Connections\n| rename client as \"Client IP\", tls_stack as Stack, endpoint as Endpoint, zone as Zone, endpoint_callers as Callers, fix as \"Likely fix (inferred)\", fix_confidence as Confidence, why as Why\n| table \"Client IP\" Gateway Stack Endpoint Zone \"Client offer\" \"Best offer to endpoint\" Callers \"Likely fix (inferred)\" Confidence Why Connections \"Last seen\""
       }
     },
     "ds_29": {
