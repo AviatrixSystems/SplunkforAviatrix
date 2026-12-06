@@ -16,8 +16,8 @@ Personas follow the "DCF Crypto Visibility Demo: Build Plan":
   E telemetry-agent boto3, no h2 ALPN (L7)                           -> classical
   F inventory-svc   Go 1.23, draft Kyber                             -> pqc_draft
   B2 billing-batch-2  clone of B, only with --regression-after       -> legacy (fires the alert)
-IPs and JA4 values are synthetic. --workloads writes a matching
-aviatrix_workloads.csv for the lab (not shipped in the TA).
+  reports-svc / settlement-svc  PQC to tls-target, TLS 1.2 only to a mainframe gateway -> "Check endpoint"
+IPs, gateway names and JA4 values are synthetic.
 
 --no-derived leaves out aviatrix.tls.* so the TA's fallback derivation is exercised.
 """
@@ -45,6 +45,10 @@ CODES = {"TLSv1.3": "0x0304", "TLSv1.2": "0x0303", "TLSv1.1": "0x0302", "TLSv1":
 
 TLS_TARGET = ("10.30.2.40", "tls-target.demo.internal")
 GW = "GW-app-spoke"
+# Gateway that logs each persona (spoke VPC); unlisted personas use GW.
+GATEWAYS = {"payments-api": "spoke-payments-gw", "settlement-svc": "spoke-payments-gw", "billing-batch": "spoke-finance-gw",
+            "billing-batch-2": "spoke-finance-gw", "reports-svc": "spoke-finance-gw", "orders-svc": "spoke-app-gw",
+            "inventory-svc": "spoke-app-gw", "web-frontend": "spoke-web-gw", "telemetry-agent": "spoke-web-gw"}
 
 
 def client(versions, ciphers, groups, key_shares, alpn, ja4=None, ech=None):
@@ -89,7 +93,6 @@ PERSONAS = [
 ]
 B2 = ("billing-batch-2", "10.20.1.23", "finance", "prod", 20, [("l4", *TLS_TARGET, OPENSSL102)])
 
-APPS = {'reports-svc': 'reporting', 'settlement-svc': 'settlement', 'payments-api': 'payments', 'billing-batch': 'billing', 'orders-svc': 'orders', 'web-frontend': 'storefront', 'telemetry-agent': 'observability', 'inventory-svc': 'inventory', 'billing-batch-2': 'billing'}
 
 
 def derive(c, path):
@@ -127,6 +130,7 @@ def derive(c, path):
 
 
 def event(ts, name, ip, path, dest, sni, prof, derived=True):
+    gw = GATEWAYS.get(name, GW)
     cap = (lambda xs: xs[:4]) if path == "l4" else (lambda xs: xs)  # L4 parser keeps 4 per list
     c = {"versions": cap(prof["versions"]), "ciphers": cap(prof["ciphers"]), "groups": cap(prof["groups"]),
          "key_shares": cap(prof["key_shares"]), "sig_algs": cap(SIG), "alpn": cap(prof["alpn"])}
@@ -151,7 +155,7 @@ def event(ts, name, ip, path, dest, sni, prof, derived=True):
         body.update({"timestamp": ts, "src_ip": ip, "dst_ip": dest, "src_port": sport, "dst_port": 443,
                      "proto": "TCP", "action": "PERMIT", "enforced": False,
                      "uuid": "5f0c2a9e-7d41-4c1b-9a3e-2b8f6d1e4a70", "session_event": 3,
-                     "session_id": str(random.getrandbits(63)), "gw_hostname": GW})
+                     "session_id": str(random.getrandbits(63)), "gw_hostname": gw})
         st = "aviatrix:firewall:tls"
     else:
         body.update({"timestamp": ts, "priority": "LOG_ALERT", "action": "Permit", "reason": "POLICY", "src": ip,
@@ -159,7 +163,7 @@ def event(ts, name, ip, path, dest, sni, prof, derived=True):
                      "sni_hostname": sni, "decided_by": "1b513efd-dcb0-4bb5-8ea7-a43b482cad7a", "proto": "TCP",
                      "session_stage": "start", "session_id": str(uuid.uuid4())})
         st = "aviatrix:firewall:l7"
-    return {"time": ts, "host": GW, "source": "avx-tls-sample", "sourcetype": st, "index": "main", "event": body}
+    return {"time": ts, "host": gw, "source": "avx-tls-sample", "sourcetype": st, "index": "main", "event": body}
 
 
 def personas_at(t, args, start):
@@ -200,30 +204,8 @@ def main():
     ap.add_argument("--flip-after", type=float, help="seconds after start: orders-svc moves to OpenSSL 3.5 (PQC)")
     ap.add_argument("--regression-after", type=float, help="seconds after start: billing-batch-2 starts (legacy)")
     ap.add_argument("--no-derived", action="store_true", help="omit aviatrix.tls.* (tests the TA fallback)")
-    ap.add_argument("--workloads", metavar="CSV", help="write a matching aviatrix_workloads.csv and exit")
-    ap.add_argument("--dependencies", metavar="CSV", help="write a matching aviatrix_dependencies.csv and exit")
     args = ap.parse_args()
 
-    if args.dependencies:
-        with open(args.dependencies, "w") as f:
-            f.write("server_name,dependency,kind,provider,owned\n"
-                    "s3.us-east-2.amazonaws.com,Amazon S3,cloud_service,AWS,false\n"
-                    "api.github.com,GitHub API,third_party,GitHub,false\n"
-                    "pq.cloudflareresearch.com,Cloudflare PQ test endpoint,third_party,Cloudflare,false\n"
-                    "cloudflare-ech.com,Cloudflare ECH test endpoint,third_party,Cloudflare,false\n"
-                    "mainframe-gw.demo.internal,Mainframe gateway,internal,self,true\n"
-                    "*.vault.azure.net,Azure Key Vault,cloud_service,Azure,false\n")
-        print("wrote", args.dependencies)
-        return
-    if args.workloads:
-        with open(args.workloads, "w") as f:
-            f.write("ip,workload,app,owner,cloud,vpc,env\n")
-            for name, ip, owner, env, *_ in PERSONAS + [B2]:
-                f.write(f"{ip}/32,{name},{APPS[name]},{owner},AWS,spoke-app,{env}\n")
-            f.write(f"{TLS_TARGET[0]}/32,tls-target,tls-target,platform,AWS,spoke-data,prod\n")
-            f.write(f"{MAINFRAME[0]}/32,mainframe-gw,mainframe,core-banking,AWS,spoke-data,prod\n")
-        print("wrote", args.workloads)
-        return
     if not args.print and not (args.hec and args.token):
         sys.exit("need --hec and a token (--token or SPLUNK_HEC_TOKEN), or --print")
 

@@ -75,10 +75,6 @@ def block(stanza):
         f"EVAL-tls_pqc = coalesce('aviatrix.tls.pqc', {gate(pqc)})",
         f"EVAL-tls_posture = coalesce('aviatrix.tls.posture', {gate(posture)})",
         f"EVAL-tls_parse_confidence = coalesce('aviatrix.tls.parse_confidence', {gate(conf)})",
-        "LOOKUP-tls_client_library = aviatrix_nonbrowser_ja4 ja4 AS tls_client_ja4 OUTPUTNEW client AS tls_client_library",
-        "# Dependency catalog: by SNI, then by destination IP for connections without SNI.",
-        "LOOKUP-tls_dependency = aviatrix_dependencies server_name AS tls_server_name OUTPUTNEW dependency AS dep_name kind AS dep_kind provider AS dep_provider owned AS dep_owned",
-        "LOOKUP-tls_dependency_ip = aviatrix_dependencies server_name AS dest OUTPUTNEW dependency AS dep_name kind AS dep_kind provider AS dep_provider owned AS dep_owned",
         "# --- END TLS",
     ]
     return "\n".join(lines)

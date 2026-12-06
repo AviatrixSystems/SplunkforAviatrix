@@ -49,7 +49,7 @@ Pre-built dashboards for monitoring Aviatrix Cloud Firewall activity.
 - **Gateway Health** -- CPU, memory, disk, network throughput per gateway
 - **Audit Trail** -- Controller API changes, user activity, success/failure tracking
 - **VPN Sessions** -- User VPN connections: open sessions, top users by time and data, client versions, source locations
-- **Crypto Posture** (example dashboard, 2.3.0-dev) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: Crypto-BOM by application and owner, dependencies (owned, cloud, third-party), live posture, drift, legacy TLS offenders. See [Crypto Posture](#crypto-posture-dcf-102-tls-clienthello-logging) below.
+- **Crypto Posture** (example dashboard, 2.3.0-dev) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: Crypto-BOM by gateway and client, connections with the likely fix (client vs endpoint), endpoints, live posture, drift, legacy TLS offenders. See [Crypto Posture](#crypto-posture-dcf-102-tls-clienthello-logging) below.
 
 ## Log Ingestion
 
@@ -72,15 +72,11 @@ The SIEM connector normalizes the records to ECS/OpenTelemetry `tls.client.*` (o
 
 L4 records come from one packet (the gateway keeps at most 4 entries per list), so they are marked `tls_parse_confidence=low` and left out of the PQC-ready KPI.
 
-**Enrichment lookups (TA-aviatrix, ship empty):**
+**No enrichment required.** The dashboard identifies clients by IP and the DCF gateway that logged them (gateways map back to their VPC/VNet and cloud account), and endpoints by TLS server name, else destination IP. Workload and dependency names are planned for the log pipeline, not the app.
 
-- `aviatrix_workloads.csv` -- `ip,workload,app,owner,cloud,vpc,env`; the `ip` column is CIDR (`10.1.2.3/32` for one host). Build it from a CoPilot VM inventory export: `python3 tools/lookups/copilot_workloads.py export.csv -o aviatrix_workloads.csv`. Applied to `src`/`dest` on L4, L7 and TLS events (`src_workload`, `src_app`, ...).
-- `aviatrix_dependencies.csv` -- `server_name,dependency,kind,provider,owned`; wildcard server names allowed, first match wins.
-- `aviatrix_nonbrowser_ja4.csv` -- `ja4,client`; marks non-browser clients for the decryption-readiness hint.
+**Likely fix per connection.** For each client -> endpoint pair the dashboard compares what the client offers with the strongest offer any caller sends that endpoint, and with the client's best offer anywhere: *Upgrade client*, *Fix client config for this endpoint*, *Check endpoint* (every caller does better elsewhere), or *Upgrade client (endpoint unverified)*. This is inferred from client offers only (DCF does not log the ServerHello).
 
-Upload them under Settings > Lookups > Lookup table files (app TA-aviatrix). Upgrading the TA replaces these files: re-upload after an upgrade.
-
-**Alert:** `Aviatrix - New legacy TLS client` (ships disabled) fires when a workload starts offering legacy TLS after 5+ quiet minutes.
+**Alert:** `Aviatrix - New legacy TLS client` (ships disabled) fires when a client starts offering legacy TLS after 5+ quiet minutes.
 
 **Sample data:** `tools/tls/send_sample_events.py` sends contract-shaped events for the demo personas to HEC (`--backfill`, `--live`, `--flip-after`, `--regression-after`).
 
