@@ -70,7 +70,7 @@ The SIEM connector normalizes the records to ECS/OpenTelemetry `tls.client.*` (o
 | `legacy` | SSLv3/TLS 1.0/1.1 offered, or a weak cipher (RC4, 3DES, NULL, EXPORT, anon) |
 | `unknown` | nothing parsable |
 
-L4 records are parsed from the first packet of the ClientHello. When one offers TLS 1.3 but carries no key share (a ClientHello cut short), it is marked `tls_parse_confidence=low` and left out of the PQC-ready KPI.
+L4 records are parsed from the first packet of the ClientHello. When one has no key share and the ClientHello was cut short (the gateway's `CLIENT_HELLO_TRUNCATED` flag on 10.2.0-1000.2086+, `tls_client_hello_truncated`; without the flag, a TLS 1.3 offer), it is marked `tls_parse_confidence=low` and left out of the PQC-ready KPI. Truncation alone is not low: large ML-KEM ClientHellos are truncated but keep their group ids.
 
 **No enrichment required.** The dashboard identifies clients by IP and the DCF gateway that logged them (gateways map back to their VPC/VNet and cloud account), and servers by TLS server name, else destination IP; both are tagged internal/external. Workload and dependency names are planned for the log pipeline, not the app.
 
