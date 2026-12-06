@@ -750,6 +750,16 @@ def crypto():
            'tls_posture=="pqc_draft", 1, tls_posture=="legacy", 0)')
     RISK = ('case(p=="Legacy", 0, p=="Unknown", 1, p=="Outdated PQC draft", 2, p=="Classical", 3, '
             'p=="Post-quantum capable", 4, 1=1, 5)')
+    # Per client: each TLS stack's latest posture; keep stacks seen within 5 min of the client's
+    # latest record; risk per stack. Used by the Crypto-BOM tables (worst active stack wins).
+    CLIENT_STACKS = r"""
+| eventstats dc(endpoint) as Servers sum(count) as Connections by client
+| sort 0 - last
+| stats first(posture) as sp first(tls_posture) as stp first(tls_max_version) as smv first(tls_pqc) as spqc first(weak) as sweak first(tls_parse_confidence) as sconf max(last) as slast max(Servers) as Servers max(Connections) as Connections values(gateway) as gw by client tls_stack
+| eventstats max(slast) as clast by client
+| where slast>=clast-300
+| eval p=sp, risk=""" + RISK + r"""
+| mvexpand gw"""
     base = d.search(r"""
 `aviatrix_tls` host=$gateway$ tls_source=$source$
 | `aviatrix_tls_dedup`
@@ -812,10 +822,10 @@ def crypto():
 
     d.section("Crypto-BOM", "Cryptography in use, riskiest first. Gateways map back to their VPC/VNet and cloud account. "
               "Each client's most recent record wins, so a remediated client shows its new posture at once.")
-    d.row(300, (12, table("By gateway", d.chain(base, r"""
-| sort 0 - last
-| stats first(posture) as p first(tls_posture) as tp sum(count) as conns dc(endpoint) as eps max(last) as last by gateway client
-| eval risk=""" + RISK + r"""
+    d.row(300, (12, table("By gateway", d.chain(base, CLIENT_STACKS + r"""
+| sort 0 risk
+| stats first(p) as p first(stp) as tp max(Connections) as conns max(slast) as last min(risk) as risk by gw client
+| rename gw as gateway
 | stats dc(client) as Clients sum(conns) as Connections min(risk) as risk dc(eval(if(tp=="pqc_ready", client, null()))) as ready dc(eval(if(tp=="pqc_capable", client, null()))) as capable dc(eval(if(tp=="classical", client, null()))) as classical dc(eval(if(tp=="pqc_draft", client, null()))) as draft dc(eval(if(tp=="legacy", client, null()))) as legacy max(eps) as eps max(last) as last by gateway
 | eval Posture=case(risk==0, "Legacy", risk==1, "Unknown", risk==2, "Outdated PQC draft", risk==3, "Classical", risk==4, "Post-quantum capable", 1=1, "Post-quantum ready"), "Last seen"=strftime(last, "%Y-%m-%d %H:%M:%S")
 | sort 0 risk - Connections
@@ -824,15 +834,15 @@ def crypto():
         count=6, colored={"Posture": POSTURE_TEXT},
         description="Posture = weakest client on the gateway; the counts are clients at each posture. Click a row to focus on that gateway.",
         drilldown=set_tokens(("gateway", "Gateway")))))
-    d.row(420, (12, table("Client inventory", d.chain(base, r"""
-| sort 0 - last
-| stats sum(count) as Connections dc(endpoint) as Servers dc(tls_stack) as Stacks first(posture) as p first(tls_max_version) as "Max TLS offered" first(tls_pqc) as pqc first(weak) as weak first(tls_parse_confidence) as Confidence values(gateway) as gw max(last) as last by client
-| eval risk=""" + RISK + r""", Posture=p, "PQ key exchange"=case(pqc=="keyshare", "Key share sent", pqc=="offered", "Listed only", pqc=="draft", "Outdated draft", 1=1, "None"), "Weak ciphers"=if(weak=="-", "", weak), Gateway=mvjoin(gw, ", "), "Last seen"=strftime(last, "%Y-%m-%d %H:%M:%S")
+    d.row(420, (12, table("Client inventory", d.chain(base, CLIENT_STACKS + r"""
+| sort 0 risk
+| stats first(p) as Posture first(smv) as "Max TLS offered" first(spqc) as pqc first(sweak) as weak first(sconf) as Confidence dc(tls_stack) as Stacks max(Servers) as Servers max(Connections) as Connections values(gw) as gw max(slast) as last min(risk) as risk by client
+| eval "PQ key exchange"=case(pqc=="keyshare", "Key share sent", pqc=="offered", "Listed only", pqc=="draft", "Outdated draft", 1=1, "None"), "Weak ciphers"=if(weak=="-", "", weak), Gateway=mvjoin(gw, ", "), "Last seen"=strftime(last, "%Y-%m-%d %H:%M:%S")
 | sort 0 risk - Connections
 | rename client as "Client IP"
 | table "Client IP" Gateway Posture "Max TLS offered" "PQ key exchange" Stacks Servers Connections "Weak ciphers" Confidence "Last seen" """),
         count=10, colored={"Posture": POSTURE_TEXT},
-        description="Stacks = distinct TLS offers from one IP (several TLS libraries or configs on one host). Click a row to focus on that client.",
+        description="Posture = weakest TLS stack active on the client in its last 5 minutes (a sidecar agent cannot hide a weak app; a replaced stack drops out). Stacks = distinct TLS offers from the IP. Click a row to focus on that client.",
         drilldown=set_tokens(("client", "Client IP")))))
 
     FIX_RANK = ('case(fix=="Check server", 0, fix=="Upgrade client", 1, fix=="Fix client config for this server", 2, '

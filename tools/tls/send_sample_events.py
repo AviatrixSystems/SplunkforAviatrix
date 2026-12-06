@@ -73,6 +73,7 @@ BOTO3 = client(["TLSv1.3", "TLSv1.2"], T13 + T12, ["x25519", "secp256r1", "x448"
 # A modern client configured down to TLS 1.2 / classical for one legacy endpoint.
 CLASSIC12 = client(["TLSv1.2"], T12, ["x25519", "secp256r1"], [], ["http/1.1"])
 MAINFRAME = ("10.30.9.9", "mainframe-gw.demo.internal")
+KAFKA = ("10.30.3.3", "kafka.demo.internal")
 
 # name, ip, owner, env, interval (s), [(path, dest_ip, sni, profile)]
 PERSONAS = [
@@ -87,9 +88,9 @@ PERSONAS = [
     ("inventory-svc", "10.20.1.41", "supply", "prod", 10, [("l4", *TLS_TARGET, GO123)]),
     # both reach tls-target with PQC but offer only TLS 1.2 to the mainframe gateway -> "Check endpoint"
     ("reports-svc", "10.20.1.33", "analytics", "prod", 6,
-     [("l4", *TLS_TARGET, OPENSSL35), ("l4", *MAINFRAME, CLASSIC12)]),
+     [("l4", *TLS_TARGET, OPENSSL35), ("l4", *KAFKA, OPENSSL35), ("l4", *MAINFRAME, CLASSIC12)]),
     ("settlement-svc", "10.20.1.34", "finance", "prod", 6,
-     [("l4", *TLS_TARGET, GO124), ("l4", *MAINFRAME, CLASSIC12)]),
+     [("l4", *TLS_TARGET, GO124), ("l4", *KAFKA, GO124), ("l4", *MAINFRAME, CLASSIC12)]),
 ]
 B2 = ("billing-batch-2", "10.20.1.23", "finance", "prod", 20, [("l4", *TLS_TARGET, OPENSSL102)])
 
