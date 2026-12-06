@@ -1,0 +1,1211 @@
+<dashboard version="2" theme="dark">
+  <label>Crypto Posture</label>
+  <description>Example dashboard: post-quantum readiness of every workload and dependency, from what clients offer in DCF TLS ClientHello logs (10.2+). No agents, no decryption.</description>
+  <definition><![CDATA[
+{
+  "title": "Crypto Posture",
+  "description": "Example dashboard: post-quantum readiness of every workload and dependency, from what clients offer in DCF TLS ClientHello logs (10.2+). No agents, no decryption.",
+  "inputs": {
+    "input_time": {
+      "type": "input.timerange",
+      "title": "Time range",
+      "options": {
+        "token": "time",
+        "defaultValue": "-15m,now"
+      }
+    },
+    "input_gateway": {
+      "type": "input.dropdown",
+      "title": "Gateway",
+      "dataSources": {
+        "primary": "ds_input_gateway"
+      },
+      "options": {
+        "token": "gateway",
+        "defaultValue": "*",
+        "items": ">frame(label, value) | prepend(formattedStatics) | objects()"
+      },
+      "encoding": {
+        "label": "primary[0]",
+        "value": "primary[1]"
+      },
+      "context": {
+        "formattedConfig": {
+          "number": {
+            "prefix": ""
+          }
+        },
+        "formattedStatics": ">statics | formatByType(formattedConfig)",
+        "statics": [
+          [
+            "All gateways"
+          ],
+          [
+            "*"
+          ]
+        ],
+        "label": ">primary | seriesByName(\"label\") | renameSeries(\"label\") | formatByType(formattedConfig)",
+        "value": ">primary | seriesByName(\"value\") | renameSeries(\"value\") | formatByType(formattedConfig)"
+      }
+    },
+    "input_env": {
+      "type": "input.dropdown",
+      "title": "Environment",
+      "dataSources": {
+        "primary": "ds_input_env"
+      },
+      "options": {
+        "token": "env",
+        "defaultValue": "*",
+        "items": ">frame(label, value) | prepend(formattedStatics) | objects()"
+      },
+      "encoding": {
+        "label": "primary[0]",
+        "value": "primary[1]"
+      },
+      "context": {
+        "formattedConfig": {
+          "number": {
+            "prefix": ""
+          }
+        },
+        "formattedStatics": ">statics | formatByType(formattedConfig)",
+        "statics": [
+          [
+            "All environments"
+          ],
+          [
+            "*"
+          ]
+        ],
+        "label": ">primary | seriesByName(\"label\") | renameSeries(\"label\") | formatByType(formattedConfig)",
+        "value": ">primary | seriesByName(\"value\") | renameSeries(\"value\") | formatByType(formattedConfig)"
+      }
+    },
+    "input_posture": {
+      "type": "input.dropdown",
+      "title": "Posture",
+      "options": {
+        "token": "posture",
+        "defaultValue": "*",
+        "items": [
+          {
+            "label": "All",
+            "value": "*"
+          },
+          {
+            "label": "Post-quantum ready",
+            "value": "pqc_ready"
+          },
+          {
+            "label": "Post-quantum capable",
+            "value": "pqc_capable"
+          },
+          {
+            "label": "Classical",
+            "value": "classical"
+          },
+          {
+            "label": "Outdated PQC draft",
+            "value": "pqc_draft"
+          },
+          {
+            "label": "Legacy",
+            "value": "legacy"
+          },
+          {
+            "label": "Unknown",
+            "value": "unknown"
+          }
+        ]
+      }
+    },
+    "input_source": {
+      "type": "input.dropdown",
+      "title": "Log path",
+      "options": {
+        "token": "source",
+        "defaultValue": "*",
+        "items": [
+          {
+            "label": "L4 + L7",
+            "value": "*"
+          },
+          {
+            "label": "L7 (JA4, ECH)",
+            "value": "l7"
+          },
+          {
+            "label": "L4",
+            "value": "l4"
+          }
+        ]
+      }
+    },
+    "input_app": {
+      "type": "input.text",
+      "title": "Application",
+      "options": {
+        "token": "app",
+        "defaultValue": "*"
+      }
+    },
+    "input_workload": {
+      "type": "input.text",
+      "title": "Workload",
+      "options": {
+        "token": "workload",
+        "defaultValue": "*"
+      }
+    },
+    "input_dependency": {
+      "type": "input.text",
+      "title": "Dependency",
+      "options": {
+        "token": "dependency",
+        "defaultValue": "*"
+      }
+    },
+    "input_service": {
+      "type": "input.text",
+      "title": "Server name / SNI (wildcards ok)",
+      "options": {
+        "token": "service",
+        "defaultValue": "*"
+      }
+    }
+  },
+  "defaults": {
+    "dataSources": {
+      "ds.search": {
+        "options": {
+          "queryParameters": {
+            "earliest": "$time.earliest$",
+            "latest": "$time.latest$"
+          }
+        }
+      }
+    }
+  },
+  "visualizations": {
+    "viz_10": {
+      "type": "splunk.singlevalue",
+      "title": "Workloads observed",
+      "dataSources": {
+        "primary": "ds_4"
+      },
+      "options": {
+        "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
+        "trendDisplay": "off",
+        "sparklineDisplay": "off",
+        "majorColor": "#f0efec",
+        "backgroundColor": "#17181b",
+        "numberPrecision": 0,
+        "shouldUseThousandSeparators": true,
+        "majorFontSize": 34
+      },
+      "description": "Distinct clients (lookup name, else IP)"
+    },
+    "viz_11": {
+      "type": "splunk.singlevalue",
+      "title": "Post-quantum ready connections",
+      "dataSources": {
+        "primary": "ds_5"
+      },
+      "options": {
+        "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
+        "trendDisplay": "off",
+        "sparklineDisplay": "off",
+        "majorColor": "#0ca30c",
+        "backgroundColor": "#17181b",
+        "numberPrecision": 1,
+        "shouldUseThousandSeparators": true,
+        "majorFontSize": 34,
+        "unit": "%",
+        "unitPosition": "after"
+      },
+      "description": "Hybrid ML-KEM key share offered; high-confidence records only"
+    },
+    "viz_12": {
+      "type": "splunk.singlevalue",
+      "title": "Workloads offering legacy TLS",
+      "dataSources": {
+        "primary": "ds_6"
+      },
+      "options": {
+        "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
+        "trendDisplay": "off",
+        "sparklineDisplay": "off",
+        "majorColor": "> majorValue | rangeValue(alertColors)",
+        "backgroundColor": "#17181b",
+        "numberPrecision": 0,
+        "shouldUseThousandSeparators": true,
+        "majorFontSize": 34
+      },
+      "context": {
+        "alertColors": [
+          {
+            "to": 1,
+            "value": "#f0efec"
+          },
+          {
+            "from": 1,
+            "value": "#d03b3b"
+          }
+        ]
+      },
+      "description": "SSLv3, TLS 1.0/1.1 or a weak cipher"
+    },
+    "viz_13": {
+      "type": "splunk.singlevalue",
+      "title": "ECH connections",
+      "dataSources": {
+        "primary": "ds_7"
+      },
+      "options": {
+        "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
+        "trendDisplay": "off",
+        "sparklineDisplay": "off",
+        "majorColor": "#f0efec",
+        "backgroundColor": "#17181b",
+        "numberPrecision": 0,
+        "shouldUseThousandSeparators": true,
+        "majorFontSize": 34
+      },
+      "description": "Encrypted ClientHello (L7 only): the real SNI is hidden"
+    },
+    "viz_14": {
+      "type": "splunk.singlevalue",
+      "title": "Dependencies",
+      "dataSources": {
+        "primary": "ds_8"
+      },
+      "options": {
+        "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
+        "trendDisplay": "off",
+        "sparklineDisplay": "off",
+        "majorColor": "#f0efec",
+        "backgroundColor": "#17181b",
+        "numberPrecision": 0,
+        "shouldUseThousandSeparators": true,
+        "majorFontSize": 34
+      },
+      "description": "Distinct services reached: owned, cloud and third-party"
+    },
+    "viz_15": {
+      "type": "splunk.singlevalue",
+      "title": "NIST deprecation (proposed)",
+      "dataSources": {
+        "primary": "ds_nist"
+      },
+      "options": {
+        "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
+        "trendDisplay": "off",
+        "sparklineDisplay": "off",
+        "majorColor": "#fab219",
+        "backgroundColor": "#17181b",
+        "numberPrecision": 0,
+        "shouldUseThousandSeparators": false,
+        "majorFontSize": 34
+      },
+      "description": "NIST IR 8547 draft: quantum-vulnerable key exchange deprecated 2030, disallowed 2035"
+    },
+    "viz_section_16": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "#### LIVE POSTURE\nLast 5 minutes, refreshed every 15 seconds: a remediated workload moves from Classical to Post-quantum ready here.",
+        "fontColor": "#c3c2b7",
+        "fontSize": "custom",
+        "customFontSize": 13,
+        "backgroundColor": "transparent"
+      }
+    },
+    "viz_19": {
+      "type": "splunk.area",
+      "title": "Connections by crypto posture (live)",
+      "dataSources": {
+        "primary": "ds_tls_live"
+      },
+      "options": {
+        "backgroundColor": "#17181b",
+        "legendDisplay": "bottom",
+        "xAxisTitleVisibility": "hide",
+        "seriesColors": [
+          "#3987e5",
+          "#d95926",
+          "#199e70",
+          "#c98500",
+          "#d55181",
+          "#0ca30c",
+          "#9085e9",
+          "#e66767"
+        ],
+        "yAxisTitleText": "connections",
+        "seriesColorsByField": {
+          "Post-quantum ready": "#0ca30c",
+          "Post-quantum capable": "#1fa3a3",
+          "Classical": "#fab219",
+          "Outdated PQC draft": "#9085e9",
+          "Legacy": "#d03b3b",
+          "Unknown": "#6b6f76"
+        },
+        "stackMode": "stacked",
+        "areaFillOpacity": 0.55
+      }
+    },
+    "viz_20": {
+      "type": "splunk.bar",
+      "title": "Key-exchange groups offered",
+      "dataSources": {
+        "primary": "ds_18"
+      },
+      "options": {
+        "backgroundColor": "#17181b",
+        "legendDisplay": "bottom",
+        "xAxisTitleVisibility": "hide",
+        "seriesColors": [
+          "#3987e5",
+          "#d95926",
+          "#199e70",
+          "#c98500",
+          "#d55181",
+          "#0ca30c",
+          "#9085e9",
+          "#e66767"
+        ],
+        "yAxisTitleVisibility": "hide",
+        "seriesColorsByField": {
+          "Key share": "#3987e5",
+          "Supported only": "#898781"
+        },
+        "stackMode": "stacked"
+      },
+      "description": "Key share = the client sent this group's key; supported only = listed but no key sent"
+    },
+    "viz_section_21": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "#### CRYPTO-BOM\nCryptography in use per application, riskiest first. Each workload's most recent record wins, so a remediated workload shows its new posture at once; an application takes its weakest workload's posture.",
+        "fontColor": "#c3c2b7",
+        "fontSize": "custom",
+        "customFontSize": 13,
+        "backgroundColor": "transparent"
+      }
+    },
+    "viz_23": {
+      "type": "splunk.table",
+      "title": "Crypto-BOM by application",
+      "dataSources": {
+        "primary": "ds_22"
+      },
+      "options": {
+        "backgroundColor": "#17181b",
+        "count": 10,
+        "showInternalFields": false,
+        "headerVisibility": "fixed",
+        "fontSize": "small",
+        "columnFormat": {
+          "Posture": {
+            "rowColors": "> table | seriesByName(\"Posture\") | matchValue(colors0)"
+          }
+        }
+      },
+      "context": {
+        "colors0": [
+          {
+            "match": "Post-quantum ready",
+            "value": "#4cc94c"
+          },
+          {
+            "match": "Post-quantum capable",
+            "value": "#4fd1d1"
+          },
+          {
+            "match": "Classical",
+            "value": "#fab219"
+          },
+          {
+            "match": "Outdated PQC draft",
+            "value": "#b3aaf2"
+          },
+          {
+            "match": "Legacy",
+            "value": "#ff8a85"
+          },
+          {
+            "match": "Unknown",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "Decrypt candidate",
+            "value": "#86b6ef"
+          },
+          {
+            "match": "Exclude",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "Decide (ECH)",
+            "value": "#fab219"
+          },
+          {
+            "match": "high",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "low",
+            "value": "#898781"
+          }
+        ]
+      },
+      "description": "Application, owner, cloud and environment come from the aviatrix_workloads lookup (CoPilot inventory). Unmapped clients are grouped as unmapped. Click a row to focus on that application.",
+      "eventHandlers": [
+        {
+          "type": "drilldown.setToken",
+          "options": {
+            "tokens": [
+              {
+                "token": "app",
+                "key": "row.Application.value"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "viz_section_24": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "#### DRIFT\nWhat changed: workloads that started using TLS recently, and clients still offering the obsolete pre-standard Kyber draft.",
+        "fontColor": "#c3c2b7",
+        "fontSize": "custom",
+        "customFontSize": 13,
+        "backgroundColor": "transparent"
+      }
+    },
+    "viz_27": {
+      "type": "splunk.table",
+      "title": "New workloads (first seen in the last 24 hours)",
+      "dataSources": {
+        "primary": "ds_tls_new"
+      },
+      "options": {
+        "backgroundColor": "#17181b",
+        "count": 7,
+        "showInternalFields": false,
+        "headerVisibility": "fixed",
+        "fontSize": "small",
+        "columnFormat": {
+          "Posture": {
+            "rowColors": "> table | seriesByName(\"Posture\") | matchValue(colors0)"
+          }
+        }
+      },
+      "context": {
+        "colors0": [
+          {
+            "match": "Post-quantum ready",
+            "value": "#4cc94c"
+          },
+          {
+            "match": "Post-quantum capable",
+            "value": "#4fd1d1"
+          },
+          {
+            "match": "Classical",
+            "value": "#fab219"
+          },
+          {
+            "match": "Outdated PQC draft",
+            "value": "#b3aaf2"
+          },
+          {
+            "match": "Legacy",
+            "value": "#ff8a85"
+          },
+          {
+            "match": "Unknown",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "Decrypt candidate",
+            "value": "#86b6ef"
+          },
+          {
+            "match": "Exclude",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "Decide (ECH)",
+            "value": "#fab219"
+          },
+          {
+            "match": "high",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "low",
+            "value": "#898781"
+          }
+        ]
+      },
+      "description": "Compared against the previous 7 days, whatever the time picker says",
+      "eventHandlers": [
+        {
+          "type": "drilldown.setToken",
+          "options": {
+            "tokens": [
+              {
+                "token": "workload",
+                "key": "row.Workload.value"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "viz_28": {
+      "type": "splunk.table",
+      "title": "Outdated PQC draft (Kyber)",
+      "dataSources": {
+        "primary": "ds_26"
+      },
+      "options": {
+        "backgroundColor": "#17181b",
+        "count": 7,
+        "showInternalFields": false,
+        "headerVisibility": "fixed",
+        "fontSize": "small"
+      },
+      "description": "X25519Kyber768Draft00 (0x6399) predates ML-KEM and is no longer supported by servers: upgrade the TLS library",
+      "eventHandlers": [
+        {
+          "type": "drilldown.setToken",
+          "options": {
+            "tokens": [
+              {
+                "token": "workload",
+                "key": "row.Workload.value"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "viz_31": {
+      "type": "splunk.bar",
+      "title": "Posture by workload",
+      "dataSources": {
+        "primary": "ds_29"
+      },
+      "options": {
+        "backgroundColor": "#17181b",
+        "legendDisplay": "bottom",
+        "xAxisTitleVisibility": "hide",
+        "seriesColors": [
+          "#3987e5",
+          "#d95926",
+          "#199e70",
+          "#c98500",
+          "#d55181",
+          "#0ca30c",
+          "#9085e9",
+          "#e66767"
+        ],
+        "yAxisTitleVisibility": "hide",
+        "seriesColorsByField": {
+          "Post-quantum ready": "#0ca30c",
+          "Post-quantum capable": "#1fa3a3",
+          "Classical": "#fab219",
+          "Outdated PQC draft": "#9085e9",
+          "Legacy": "#d03b3b",
+          "Unknown": "#6b6f76"
+        },
+        "stackMode": "stacked"
+      }
+    },
+    "viz_32": {
+      "type": "splunk.table",
+      "title": "Legacy TLS offenders",
+      "dataSources": {
+        "primary": "ds_30"
+      },
+      "options": {
+        "backgroundColor": "#17181b",
+        "count": 8,
+        "showInternalFields": false,
+        "headerVisibility": "fixed",
+        "fontSize": "small"
+      },
+      "description": "SSLv3/TLS 1.0/1.1 or RC4, 3DES, NULL, EXPORT, anon ciphers offered. The 'Aviatrix - New legacy TLS client' alert fires on new ones.",
+      "eventHandlers": [
+        {
+          "type": "drilldown.setToken",
+          "options": {
+            "tokens": [
+              {
+                "token": "workload",
+                "key": "row.Workload.value"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "viz_section_33": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "#### DEPENDENCIES\nEvery service the workloads depend on, owned or used. We see only what our workloads offer each dependency, never what the dependency itself supports: the vendor question is what to ask the provider.",
+        "fontColor": "#c3c2b7",
+        "fontSize": "custom",
+        "customFontSize": 13,
+        "backgroundColor": "transparent"
+      }
+    },
+    "viz_35": {
+      "type": "splunk.table",
+      "title": "Dependencies",
+      "dataSources": {
+        "primary": "ds_34"
+      },
+      "options": {
+        "backgroundColor": "#17181b",
+        "count": 10,
+        "showInternalFields": false,
+        "headerVisibility": "fixed",
+        "fontSize": "small",
+        "columnFormat": {
+          "Weakest client offer": {
+            "rowColors": "> table | seriesByName(\"Weakest client offer\") | matchValue(colors0)"
+          }
+        }
+      },
+      "context": {
+        "colors0": [
+          {
+            "match": "Post-quantum ready",
+            "value": "#4cc94c"
+          },
+          {
+            "match": "Post-quantum capable",
+            "value": "#4fd1d1"
+          },
+          {
+            "match": "Classical",
+            "value": "#fab219"
+          },
+          {
+            "match": "Outdated PQC draft",
+            "value": "#b3aaf2"
+          },
+          {
+            "match": "Legacy",
+            "value": "#ff8a85"
+          },
+          {
+            "match": "Unknown",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "Decrypt candidate",
+            "value": "#86b6ef"
+          },
+          {
+            "match": "Exclude",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "Decide (ECH)",
+            "value": "#fab219"
+          },
+          {
+            "match": "high",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "low",
+            "value": "#898781"
+          }
+        ]
+      },
+      "description": "Kind and provider come from the aviatrix_dependencies lookup; destinations that are our own workloads count as owned. 'Weakest client offer' is the weakest posture any caller offered this dependency. Click a row to focus on it.",
+      "eventHandlers": [
+        {
+          "type": "drilldown.setToken",
+          "options": {
+            "tokens": [
+              {
+                "token": "dependency",
+                "key": "row.Dependency.value"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "viz_section_36": {
+      "type": "splunk.markdown",
+      "options": {
+        "markdown": "#### TLS RECORDS\nOffered, not negotiated. TCP TLS only (no QUIC). L4 records are parsed from one packet, so a large post-quantum ClientHello can be truncated: low-confidence records are left out of the PQC KPI.",
+        "fontColor": "#c3c2b7",
+        "fontSize": "custom",
+        "customFontSize": 13,
+        "backgroundColor": "transparent"
+      }
+    },
+    "viz_38": {
+      "type": "splunk.table",
+      "title": "ClientHello records",
+      "dataSources": {
+        "primary": "ds_tls_events"
+      },
+      "options": {
+        "backgroundColor": "#17181b",
+        "count": 12,
+        "showInternalFields": false,
+        "headerVisibility": "fixed",
+        "fontSize": "small",
+        "columnFormat": {
+          "Posture": {
+            "rowColors": "> table | seriesByName(\"Posture\") | matchValue(colors0)"
+          }
+        }
+      },
+      "context": {
+        "colors0": [
+          {
+            "match": "Post-quantum ready",
+            "value": "#4cc94c"
+          },
+          {
+            "match": "Post-quantum capable",
+            "value": "#4fd1d1"
+          },
+          {
+            "match": "Classical",
+            "value": "#fab219"
+          },
+          {
+            "match": "Outdated PQC draft",
+            "value": "#b3aaf2"
+          },
+          {
+            "match": "Legacy",
+            "value": "#ff8a85"
+          },
+          {
+            "match": "Unknown",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "Decrypt candidate",
+            "value": "#86b6ef"
+          },
+          {
+            "match": "Exclude",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "Decide (ECH)",
+            "value": "#fab219"
+          },
+          {
+            "match": "high",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "low",
+            "value": "#898781"
+          }
+        ]
+      },
+      "eventHandlers": [
+        {
+          "type": "drilldown.linkToSearch",
+          "options": {
+            "type": "auto",
+            "newTab": true
+          }
+        }
+      ]
+    }
+  },
+  "dataSources": {
+    "ds_input_gateway": {
+      "type": "ds.search",
+      "name": "ds_input_gateway",
+      "options": {
+        "query": "| tstats count where `aviatrix_index` (sourcetype=\"aviatrix:firewall:tls\" OR sourcetype=\"aviatrix:firewall:l7\") by host\n| sort - count | head 300\n| eval label=host, value=host | fields label value",
+        "queryParameters": {
+          "earliest": "$time.earliest$",
+          "latest": "$time.latest$"
+        }
+      }
+    },
+    "ds_input_env": {
+      "type": "ds.search",
+      "name": "ds_input_env",
+      "options": {
+        "query": "| inputlookup aviatrix_workloads\n| stats count by env\n| eval label=env, value=env | fields label value",
+        "queryParameters": {
+          "earliest": "$time.earliest$",
+          "latest": "$time.latest$"
+        }
+      }
+    },
+    "ds_tls_base": {
+      "type": "ds.search",
+      "name": "ds_tls_base",
+      "options": {
+        "query": "`aviatrix_tls` host=$gateway$ tls_source=$source$\n| `aviatrix_tls_dedup`\n| `aviatrix_tls_fields`\n| search app=$app|s$ workload=$workload|s$ env=$env|s$ tls_posture=$posture|s$ dependency=$dependency|s$ service=$service|s$\n| eval versions=mvjoin(tls_client_versions, \" \"), ks=mvjoin(tls_client_key_shares, \" \"), sg=mvjoin(tls_client_groups, \" \"), weak=mvjoin(tls_weak_ciphers, \", \"), alpn=mvjoin(tls_client_alpn, \",\")\n| fillnull value=\"-\" workload_owner cloud env src service service_zone dependency dep_kind_label dep_provider dep_owned tls_max_version tls_pqc tls_parse_confidence tls_client_ja4 versions ks sg weak alpn\n| stats count min(_time) as first max(_time) as last by app workload workload_mapped workload_owner cloud env src service service_zone dependency dep_kind_label dep_provider dep_owned posture tls_posture tls_max_version tls_pqc tls_parse_confidence ech tls_client_ja4 client_kind versions ks sg weak alpn"
+      }
+    },
+    "ds_4": {
+      "type": "ds.chain",
+      "name": "ds_4",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| stats dc(workload) as value"
+      }
+    },
+    "ds_5": {
+      "type": "ds.chain",
+      "name": "ds_5",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| where tls_parse_confidence!=\"low\"\n| stats sum(count) as n sum(eval(if(tls_posture==\"pqc_ready\", count, 0))) as r\n| eval value=if(n>0, round(r*100/n, 1), 0)"
+      }
+    },
+    "ds_6": {
+      "type": "ds.chain",
+      "name": "ds_6",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| where tls_posture==\"legacy\"\n| stats dc(workload) as value"
+      }
+    },
+    "ds_7": {
+      "type": "ds.chain",
+      "name": "ds_7",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| stats sum(eval(if(ech==\"yes\", count, 0))) as value"
+      }
+    },
+    "ds_8": {
+      "type": "ds.chain",
+      "name": "ds_8",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| stats dc(dependency) as value"
+      }
+    },
+    "ds_nist": {
+      "type": "ds.search",
+      "name": "ds_nist",
+      "options": {
+        "query": "| makeresults | eval value=2030"
+      }
+    },
+    "ds_tls_live": {
+      "type": "ds.search",
+      "name": "ds_tls_live",
+      "options": {
+        "query": "`aviatrix_tls` host=$gateway$ tls_source=$source$\n| `aviatrix_tls_dedup`\n| `aviatrix_tls_fields`\n| search app=$app|s$ workload=$workload|s$ env=$env|s$ service=$service|s$\n| timechart span=15s count by posture",
+        "queryParameters": {
+          "earliest": "-5m",
+          "latest": "now"
+        },
+        "refresh": "15s",
+        "refreshType": "delay"
+      }
+    },
+    "ds_18": {
+      "type": "ds.chain",
+      "name": "ds_18",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| eval ksmv=split(ks, \" \"), sgmv=split(sg, \" \")\n| eval e=mvappend(mvmap(ksmv, \"Key share|\".ksmv), mvmap(sgmv, \"Supported|\".sgmv))\n| mvexpand e\n| eval kind=mvindex(split(e, \"|\"), 0), group=mvindex(split(e, \"|\"), 1)\n| where group!=\"-\"\n| chart sum(count) over group by kind\n| eval \"Supported only\"=max(coalesce(Supported, 0)-coalesce('Key share', 0), 0)\n| sort - \"Key share\" | head 10\n| fields group \"Key share\" \"Supported only\""
+      }
+    },
+    "ds_22": {
+      "type": "ds.chain",
+      "name": "ds_22",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| sort 0 - last\n| stats sum(count) as conns values(dependency) as deps first(posture) as p first(tls_max_version) as maxv first(tls_pqc) as pqc first(weak) as weak first(tls_parse_confidence) as conf max(last) as last by app workload_owner cloud env workload\n| eval risk=case(p==\"Legacy\", 0, p==\"Unknown\", 1, p==\"Outdated PQC draft\", 2, p==\"Classical\", 3, p==\"Post-quantum capable\", 4, 1=1, 5), wl=workload\n| sort 0 risk\n| stats min(risk) as risk first(p) as Posture values(wl) as wls dc(workload) as Workloads values(deps) as deps sum(conns) as Connections values(maxv) as mv values(pqc) as pq values(weak) as wk values(conf) as cf max(last) as last by app workload_owner cloud env\n| eval Dependencies=mvcount(deps), \"Workload names\"=mvjoin(mvindex(wls, 0, 2), \", \").if(mvcount(wls)>3, \" +\".(mvcount(wls)-3), \"\"), \"Max TLS offered\"=mvjoin(mv, \", \"), \"PQ key exchange\"=mvjoin(mvmap(pq, case(pq==\"keyshare\", \"Key share sent\", pq==\"offered\", \"Listed only\", pq==\"draft\", \"Outdated draft\", 1=1, \"None\")), \", \"), \"Weak ciphers\"=mvjoin(mvfilter(wk!=\"-\"), \", \"), Confidence=if(mvcount(cf)>1, \"mixed\", cf), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M:%S\")\n| sort 0 risk - Connections\n| rename app as Application, workload_owner as Owner, cloud as Cloud, env as Env\n| table Application Owner Cloud Env Posture Workloads Dependencies \"Workload names\" \"Max TLS offered\" \"PQ key exchange\" Connections \"Weak ciphers\" Confidence \"Last seen\""
+      }
+    },
+    "ds_tls_new": {
+      "type": "ds.search",
+      "name": "ds_tls_new",
+      "options": {
+        "query": "`aviatrix_tls` host=$gateway$ earliest=-7d@h latest=now\n| `aviatrix_tls_fields`\n| stats min(_time) as first max(_time) as last count values(posture) as postures dc(service) as Services by app workload workload_owner\n| where first>=relative_time(now(), \"-24h\")\n| eval Posture=case(isnotnull(mvfind(postures, \"Legacy\")), \"Legacy\", isnotnull(mvfind(postures, \"draft\")), \"Outdated PQC draft\", isnotnull(mvfind(postures, \"Classical\")), \"Classical\", isnotnull(mvfind(postures, \"capable\")), \"Post-quantum capable\", isnotnull(mvfind(postures, \"ready\")), \"Post-quantum ready\", 1=1, \"Unknown\"), \"First seen\"=strftime(first, \"%Y-%m-%d %H:%M\"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort - first\n| rename app as Application, workload as Workload, workload_owner as Owner, count as Connections\n| table Workload Application Owner Posture Services Connections \"First seen\" \"Last seen\""
+      }
+    },
+    "ds_26": {
+      "type": "ds.chain",
+      "name": "ds_26",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| where tls_pqc==\"draft\"\n| stats sum(count) as Connections values(service) as svc values(sg) as groups max(last) as last by app workload workload_owner\n| eval Destinations=mvjoin(mvindex(svc, 0, 1), \", \").if(mvcount(svc)>2, \" +\".(mvcount(svc)-2), \"\"), \"Offered groups\"=mvindex(groups, 0), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort - Connections\n| rename app as Application, workload as Workload, workload_owner as Owner\n| table Workload Application Owner Destinations \"Offered groups\" Connections \"Last seen\""
+      }
+    },
+    "ds_29": {
+      "type": "ds.chain",
+      "name": "ds_29",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| chart sum(count) over workload by posture\n| addtotals fieldname=_total\n| sort - _total | head 15\n| fields - _total"
+      }
+    },
+    "ds_30": {
+      "type": "ds.chain",
+      "name": "ds_30",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| where tls_posture==\"legacy\"\n| stats sum(count) as Connections min(first) as first max(last) as last values(versions) as v values(weak) as w by app workload service\n| eval \"Offered versions\"=mvjoin(mvdedup(split(mvjoin(v, \" \"), \" \")), \", \"), \"Weak ciphers\"=mvjoin(mvfilter(w!=\"-\"), \", \"), \"First seen\"=strftime(first, \"%Y-%m-%d %H:%M\"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort - Connections\n| rename workload as Workload, app as Application, service as Destination\n| table Workload Application Destination \"Offered versions\" \"Weak ciphers\" Connections \"First seen\" \"Last seen\""
+      }
+    },
+    "ds_34": {
+      "type": "ds.chain",
+      "name": "ds_34",
+      "options": {
+        "extend": "ds_tls_base",
+        "query": "| eval p=posture, risk=case(p==\"Legacy\", 0, p==\"Unknown\", 1, p==\"Outdated PQC draft\", 2, p==\"Classical\", 3, p==\"Post-quantum capable\", 4, 1=1, 5)\n| eventstats sum(count) as _total\n| sort 0 risk\n| stats first(dep_kind_label) as Kind first(dep_provider) as Provider first(dep_owned) as owned values(service) as names dc(workload) as Callers values(workload) as callers first(p) as \"Weakest client offer\" min(risk) as risk sum(count) as Connections max(_total) as total by dependency\n| eval \"Server name\"=mvjoin(mvindex(names, 0, 1), \", \").if(mvcount(names)>2, \" +\".(mvcount(names)-2), \"\"), \"Calling workloads\"=mvjoin(mvindex(callers, 0, 2), \", \").if(mvcount(callers)>3, \" +\".(mvcount(callers)-3), \"\"), \"Share %\"=round(Connections*100/total, 1), \"Vendor question\"=if(owned==\"true\", \"-\", \"Ask for PQC roadmap\")\n| sort 0 risk - Connections\n| rename dependency as Dependency\n| table Dependency Kind Provider \"Server name\" Callers \"Calling workloads\" \"Weakest client offer\" Connections \"Share %\" \"Vendor question\""
+      }
+    },
+    "ds_tls_events": {
+      "type": "ds.search",
+      "name": "ds_tls_events",
+      "options": {
+        "query": "`aviatrix_tls` host=$gateway$ tls_source=$source$\n| `aviatrix_tls_fields`\n| search app=$app|s$ workload=$workload|s$ env=$env|s$ tls_posture=$posture|s$ dependency=$dependency|s$ service=$service|s$\n| head 500\n| eval Time=strftime(_time, \"%Y-%m-%d %H:%M:%S\"), Path=upper(tls_source), Versions=mvjoin(tls_client_versions, \", \"), \"Key shares\"=mvjoin(tls_client_key_shares, \", \"), \"Supported groups\"=mvjoin(tls_client_groups, \", \"), Ciphers=mvcount(tls_client_ciphers).\" offered\".if(isnotnull(tls_weak_ciphers), \" (\".mvcount(tls_weak_ciphers).\" weak)\", \"\"), ALPN=mvjoin(tls_client_alpn, \",\"), ECH=ech\n| rename workload as Workload, service as Service, posture as Posture, tls_client_ja4 as JA4, tls_parse_confidence as Confidence, host as Gateway\n| table Time Path Workload Service Posture Versions \"Key shares\" \"Supported groups\" Ciphers ALPN JA4 ECH Confidence Gateway"
+      }
+    }
+  },
+  "layout": {
+    "type": "grid",
+    "options": {
+      "width": 1440,
+      "height": 2830
+    },
+    "structure": [
+      {
+        "item": "viz_10",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "w": 240,
+          "h": 150
+        }
+      },
+      {
+        "item": "viz_11",
+        "type": "block",
+        "position": {
+          "x": 240,
+          "y": 0,
+          "w": 240,
+          "h": 150
+        }
+      },
+      {
+        "item": "viz_12",
+        "type": "block",
+        "position": {
+          "x": 480,
+          "y": 0,
+          "w": 240,
+          "h": 150
+        }
+      },
+      {
+        "item": "viz_13",
+        "type": "block",
+        "position": {
+          "x": 720,
+          "y": 0,
+          "w": 240,
+          "h": 150
+        }
+      },
+      {
+        "item": "viz_14",
+        "type": "block",
+        "position": {
+          "x": 960,
+          "y": 0,
+          "w": 240,
+          "h": 150
+        }
+      },
+      {
+        "item": "viz_15",
+        "type": "block",
+        "position": {
+          "x": 1200,
+          "y": 0,
+          "w": 240,
+          "h": 150
+        }
+      },
+      {
+        "item": "viz_section_16",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 150,
+          "w": 1440,
+          "h": 76
+        }
+      },
+      {
+        "item": "viz_19",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 226,
+          "w": 960,
+          "h": 300
+        }
+      },
+      {
+        "item": "viz_20",
+        "type": "block",
+        "position": {
+          "x": 960,
+          "y": 226,
+          "w": 480,
+          "h": 300
+        }
+      },
+      {
+        "item": "viz_section_21",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 526,
+          "w": 1440,
+          "h": 76
+        }
+      },
+      {
+        "item": "viz_23",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 602,
+          "w": 1440,
+          "h": 420
+        }
+      },
+      {
+        "item": "viz_section_24",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1022,
+          "w": 1440,
+          "h": 76
+        }
+      },
+      {
+        "item": "viz_27",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1098,
+          "w": 720,
+          "h": 330
+        }
+      },
+      {
+        "item": "viz_28",
+        "type": "block",
+        "position": {
+          "x": 720,
+          "y": 1098,
+          "w": 720,
+          "h": 330
+        }
+      },
+      {
+        "item": "viz_31",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1428,
+          "w": 720,
+          "h": 360
+        }
+      },
+      {
+        "item": "viz_32",
+        "type": "block",
+        "position": {
+          "x": 720,
+          "y": 1428,
+          "w": 720,
+          "h": 360
+        }
+      },
+      {
+        "item": "viz_section_33",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1788,
+          "w": 1440,
+          "h": 76
+        }
+      },
+      {
+        "item": "viz_35",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1864,
+          "w": 1440,
+          "h": 420
+        }
+      },
+      {
+        "item": "viz_section_36",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 2284,
+          "w": 1440,
+          "h": 76
+        }
+      },
+      {
+        "item": "viz_38",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 2360,
+          "w": 1440,
+          "h": 470
+        }
+      }
+    ],
+    "globalInputs": [
+      "input_time",
+      "input_gateway",
+      "input_env",
+      "input_posture",
+      "input_source",
+      "input_app",
+      "input_workload",
+      "input_dependency",
+      "input_service"
+    ]
+  }
+}
+  ]]></definition>
+  <meta type="hiddenElements"><![CDATA[
+{"hideEdit": false, "hideOpenInSearch": false, "hideExport": false}
+  ]]></meta>
+</dashboard>

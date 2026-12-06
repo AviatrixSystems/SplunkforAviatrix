@@ -728,8 +728,169 @@ def vpn():
 | table Time Status User Gateway "Virtual IP" "Public IP" Length Data Platform Client"""), count=12, colored={"Status": TEXT})))
     return d
 
+# =================================================================== crypto posture
+TLS_STS = '(sourcetype="aviatrix:firewall:tls" OR sourcetype="aviatrix:firewall:l7")'
 
-ALL = [overview, traffic, threats, l7, gateways, audit, vpn]
+
+def crypto():
+    d = Dashboard("crypto_posture", "Crypto Posture",
+                  "Example dashboard: post-quantum readiness of every workload and dependency, from what clients offer in DCF "
+                  "TLS ClientHello logs (10.2+). No agents, no decryption.",
+                  time_default="-15m,now")
+    gw_dropdown(d, TLS_STS)
+    d.dynamic_dropdown("env", "Environment", """
+| inputlookup aviatrix_workloads
+| stats count by env
+| eval label=env, value=env | fields label value""", all_label="All environments")
+    d.static_dropdown("posture", "Posture", [
+        ("All", "*"), ("Post-quantum ready", "pqc_ready"), ("Post-quantum capable", "pqc_capable"), ("Classical", "classical"),
+        ("Outdated PQC draft", "pqc_draft"), ("Legacy", "legacy"), ("Unknown", "unknown")])
+    d.static_dropdown("source", "Log path", [("L4 + L7", "*"), ("L7 (JA4, ECH)", "l7"), ("L4", "l4")])
+    d.text_input("app", "Application")
+    d.text_input("workload", "Workload")
+    d.text_input("dependency", "Dependency")
+    d.text_input("service", "Server name / SNI (wildcards ok)")
+
+    F = ("search app=$app|s$ workload=$workload|s$ env=$env|s$ tls_posture=$posture|s$ dependency=$dependency|s$ service=$service|s$")
+    base = d.search(r"""
+`aviatrix_tls` host=$gateway$ tls_source=$source$
+| `aviatrix_tls_dedup`
+| `aviatrix_tls_fields`
+| """ + F + r"""
+| eval versions=mvjoin(tls_client_versions, " "), ks=mvjoin(tls_client_key_shares, " "), sg=mvjoin(tls_client_groups, " "), weak=mvjoin(tls_weak_ciphers, ", "), alpn=mvjoin(tls_client_alpn, ",")
+| fillnull value="-" workload_owner cloud env src service service_zone dependency dep_kind_label dep_provider dep_owned tls_max_version tls_pqc tls_parse_confidence tls_client_ja4 versions ks sg weak alpn
+| stats count min(_time) as first max(_time) as last by app workload workload_mapped workload_owner cloud env src service service_zone dependency dep_kind_label dep_provider dep_owned posture tls_posture tls_max_version tls_pqc tls_parse_confidence ech tls_client_ja4 client_kind versions ks sg weak alpn""",
+                    name="ds_tls_base")
+
+    d.row(150,
+          (2, stat("Workloads observed", d.chain(base, "| stats dc(workload) as value"),
+                   description="Distinct clients (lookup name, else IP)")),
+          (2, stat("Post-quantum ready connections", d.chain(base, r"""
+| where tls_parse_confidence!="low"
+| stats sum(count) as n sum(eval(if(tls_posture=="pqc_ready", count, 0))) as r
+| eval value=if(n>0, round(r*100/n, 1), 0)"""), color=POSTURE_COLORS["Post-quantum ready"], unit="%", precision=1,
+                   description="Hybrid ML-KEM key share offered; high-confidence records only")),
+          (2, stat("Workloads offering legacy TLS", d.chain(base, r"""
+| where tls_posture=="legacy"
+| stats dc(workload) as value"""), alert_color=BLOCKED, description="SSLv3, TLS 1.0/1.1 or a weak cipher")),
+          (2, stat("ECH connections", d.chain(base, '| stats sum(eval(if(ech=="yes", count, 0))) as value'),
+                   description="Encrypted ClientHello (L7 only): the real SNI is hidden")),
+          (2, stat("Dependencies", d.chain(base, "| stats dc(dependency) as value"),
+                   description="Distinct services reached: owned, cloud and third-party")),
+          (2, stat("NIST deprecation (proposed)", d.search("| makeresults | eval value=2030", name="ds_nist"),
+                   separators=False, color=MONITOR,
+                   description="NIST IR 8547 draft: quantum-vulnerable key exchange deprecated 2030, disallowed 2035")))
+
+    d.section("Live posture", "Last 5 minutes, refreshed every 15 seconds: a remediated workload moves from Classical to Post-quantum ready here.")
+    live = d.search(r"""
+`aviatrix_tls` host=$gateway$ tls_source=$source$
+| `aviatrix_tls_dedup`
+| `aviatrix_tls_fields`
+| search app=$app|s$ workload=$workload|s$ env=$env|s$ service=$service|s$
+| timechart span=15s count by posture""", name="ds_tls_live", earliest="-5m", latest="now", refresh="15s")
+    d.row(300,
+          (8, area("Connections by crypto posture (live)", live, colors=POSTURE_COLORS, stacked=True,
+                   y_title="connections")),
+          (4, bar("Key-exchange groups offered", d.chain(base, r"""
+| eval ksmv=split(ks, " "), sgmv=split(sg, " ")
+| eval e=mvappend(mvmap(ksmv, "Key share|".ksmv), mvmap(sgmv, "Supported|".sgmv))
+| mvexpand e
+| eval kind=mvindex(split(e, "|"), 0), group=mvindex(split(e, "|"), 1)
+| where group!="-"
+| chart sum(count) over group by kind
+| eval "Supported only"=max(coalesce(Supported, 0)-coalesce('Key share', 0), 0)
+| sort - "Key share" | head 10
+| fields group "Key share" "Supported only" """), colors={"Key share": ALLOWED, "Supported only": MUTED},
+                  stacked=True, description="Key share = the client sent this group's key; supported only = listed but no key sent")))
+
+    RISK = ('case(p=="Legacy", 0, p=="Unknown", 1, p=="Outdated PQC draft", 2, p=="Classical", 3, '
+            'p=="Post-quantum capable", 4, 1=1, 5)')
+    d.section("Crypto-BOM", "Cryptography in use per application, riskiest first. Each workload's most recent record wins, "
+              "so a remediated workload shows its new posture at once; an application takes its weakest workload's posture.")
+    d.row(420, (12, table("Crypto-BOM by application", d.chain(base, r"""
+| sort 0 - last
+| stats sum(count) as conns values(dependency) as deps first(posture) as p first(tls_max_version) as maxv first(tls_pqc) as pqc first(weak) as weak first(tls_parse_confidence) as conf max(last) as last by app workload_owner cloud env workload
+| eval risk=""" + RISK + r""", wl=workload
+| sort 0 risk
+| stats min(risk) as risk first(p) as Posture values(wl) as wls dc(workload) as Workloads values(deps) as deps sum(conns) as Connections values(maxv) as mv values(pqc) as pq values(weak) as wk values(conf) as cf max(last) as last by app workload_owner cloud env
+| eval Dependencies=mvcount(deps), "Workload names"=mvjoin(mvindex(wls, 0, 2), ", ").if(mvcount(wls)>3, " +".(mvcount(wls)-3), ""), "Max TLS offered"=mvjoin(mv, ", "), "PQ key exchange"=mvjoin(mvmap(pq, case(pq=="keyshare", "Key share sent", pq=="offered", "Listed only", pq=="draft", "Outdated draft", 1=1, "None")), ", "), "Weak ciphers"=mvjoin(mvfilter(wk!="-"), ", "), Confidence=if(mvcount(cf)>1, "mixed", cf), "Last seen"=strftime(last, "%Y-%m-%d %H:%M:%S")
+| sort 0 risk - Connections
+| rename app as Application, workload_owner as Owner, cloud as Cloud, env as Env
+| table Application Owner Cloud Env Posture Workloads Dependencies "Workload names" "Max TLS offered" "PQ key exchange" Connections "Weak ciphers" Confidence "Last seen" """),
+        count=10, colored={"Posture": POSTURE_TEXT},
+        description="Application, owner, cloud and environment come from the aviatrix_workloads lookup (CoPilot inventory). Unmapped clients are grouped as unmapped. Click a row to focus on that application.",
+        drilldown=set_tokens(("app", "Application")))))
+
+    d.section("Drift", "What changed: workloads that started using TLS recently, and clients still offering the obsolete pre-standard Kyber draft.")
+    d.row(330,
+          (6, table("New workloads (first seen in the last 24 hours)", d.search(r"""
+`aviatrix_tls` host=$gateway$ earliest=-7d@h latest=now
+| `aviatrix_tls_fields`
+| stats min(_time) as first max(_time) as last count values(posture) as postures dc(service) as Services by app workload workload_owner
+| where first>=relative_time(now(), "-24h")
+| eval Posture=case(isnotnull(mvfind(postures, "Legacy")), "Legacy", isnotnull(mvfind(postures, "draft")), "Outdated PQC draft", isnotnull(mvfind(postures, "Classical")), "Classical", isnotnull(mvfind(postures, "capable")), "Post-quantum capable", isnotnull(mvfind(postures, "ready")), "Post-quantum ready", 1=1, "Unknown"), "First seen"=strftime(first, "%Y-%m-%d %H:%M"), "Last seen"=strftime(last, "%Y-%m-%d %H:%M")
+| sort - first
+| rename app as Application, workload as Workload, workload_owner as Owner, count as Connections
+| table Workload Application Owner Posture Services Connections "First seen" "Last seen" """, name="ds_tls_new"),
+                    count=7, colored={"Posture": POSTURE_TEXT},
+                    description="Compared against the previous 7 days, whatever the time picker says",
+                    drilldown=set_tokens(("workload", "Workload")))),
+          (6, table("Outdated PQC draft (Kyber)", d.chain(base, r"""
+| where tls_pqc=="draft"
+| stats sum(count) as Connections values(service) as svc values(sg) as groups max(last) as last by app workload workload_owner
+| eval Destinations=mvjoin(mvindex(svc, 0, 1), ", ").if(mvcount(svc)>2, " +".(mvcount(svc)-2), ""), "Offered groups"=mvindex(groups, 0), "Last seen"=strftime(last, "%Y-%m-%d %H:%M")
+| sort - Connections
+| rename app as Application, workload as Workload, workload_owner as Owner
+| table Workload Application Owner Destinations "Offered groups" Connections "Last seen" """), count=7,
+                    description="X25519Kyber768Draft00 (0x6399) predates ML-KEM and is no longer supported by servers: upgrade the TLS library",
+                    drilldown=set_tokens(("workload", "Workload")))))
+    d.row(360,
+          (6, bar("Posture by workload", d.chain(base, r"""
+| chart sum(count) over workload by posture
+| addtotals fieldname=_total
+| sort - _total | head 15
+| fields - _total"""), colors=POSTURE_COLORS, stacked=True)),
+          (6, table("Legacy TLS offenders", d.chain(base, r"""
+| where tls_posture=="legacy"
+| stats sum(count) as Connections min(first) as first max(last) as last values(versions) as v values(weak) as w by app workload service
+| eval "Offered versions"=mvjoin(mvdedup(split(mvjoin(v, " "), " ")), ", "), "Weak ciphers"=mvjoin(mvfilter(w!="-"), ", "), "First seen"=strftime(first, "%Y-%m-%d %H:%M"), "Last seen"=strftime(last, "%Y-%m-%d %H:%M")
+| sort - Connections
+| rename workload as Workload, app as Application, service as Destination
+| table Workload Application Destination "Offered versions" "Weak ciphers" Connections "First seen" "Last seen" """), count=8,
+                    description="SSLv3/TLS 1.0/1.1 or RC4, 3DES, NULL, EXPORT, anon ciphers offered. The 'Aviatrix - New legacy TLS client' alert fires on new ones.",
+                    drilldown=set_tokens(("workload", "Workload")))))
+
+    d.section("Dependencies", "Every service the workloads depend on, owned or used. We see only what our workloads offer each "
+              "dependency, never what the dependency itself supports: the vendor question is what to ask the provider.")
+    d.row(420, (12, table("Dependencies", d.chain(base, r"""
+| eval p=posture, risk=""" + RISK + r"""
+| eventstats sum(count) as _total
+| sort 0 risk
+| stats first(dep_kind_label) as Kind first(dep_provider) as Provider first(dep_owned) as owned values(service) as names dc(workload) as Callers values(workload) as callers first(p) as "Weakest client offer" min(risk) as risk sum(count) as Connections max(_total) as total by dependency
+| eval "Server name"=mvjoin(mvindex(names, 0, 1), ", ").if(mvcount(names)>2, " +".(mvcount(names)-2), ""), "Calling workloads"=mvjoin(mvindex(callers, 0, 2), ", ").if(mvcount(callers)>3, " +".(mvcount(callers)-3), ""), "Share %"=round(Connections*100/total, 1), "Vendor question"=if(owned=="true", "-", "Ask for PQC roadmap")
+| sort 0 risk - Connections
+| rename dependency as Dependency
+| table Dependency Kind Provider "Server name" Callers "Calling workloads" "Weakest client offer" Connections "Share %" "Vendor question" """),
+        count=10, colored={"Weakest client offer": POSTURE_TEXT},
+        description="Kind and provider come from the aviatrix_dependencies lookup; destinations that are our own workloads count as owned. "
+                    "'Weakest client offer' is the weakest posture any caller offered this dependency. Click a row to focus on it.",
+        drilldown=set_tokens(("dependency", "Dependency")))))
+
+    d.section("TLS records", "Offered, not negotiated. TCP TLS only (no QUIC). L4 records are parsed from one packet, so a large post-quantum ClientHello can be truncated: low-confidence records are left out of the PQC KPI.")
+    d.row(470, (12, table("ClientHello records", d.search(r"""
+`aviatrix_tls` host=$gateway$ tls_source=$source$
+| `aviatrix_tls_fields`
+| """ + F + r"""
+| head 500
+| eval Time=strftime(_time, "%Y-%m-%d %H:%M:%S"), Path=upper(tls_source), Versions=mvjoin(tls_client_versions, ", "), "Key shares"=mvjoin(tls_client_key_shares, ", "), "Supported groups"=mvjoin(tls_client_groups, ", "), Ciphers=mvcount(tls_client_ciphers)." offered".if(isnotnull(tls_weak_ciphers), " (".mvcount(tls_weak_ciphers)." weak)", ""), ALPN=mvjoin(tls_client_alpn, ","), ECH=ech
+| rename workload as Workload, service as Service, posture as Posture, tls_client_ja4 as JA4, tls_parse_confidence as Confidence, host as Gateway
+| table Time Path Workload Service Posture Versions "Key shares" "Supported groups" Ciphers ALPN JA4 ECH Confidence Gateway""",
+                                                                      name="ds_tls_events"),
+        count=12, colored={"Posture": POSTURE_TEXT}, drilldown=open_search())))
+    return d
+
+
+ALL = [overview, crypto, traffic, threats, l7, gateways, audit, vpn]
 
 if __name__ == "__main__":
     for make in ALL:

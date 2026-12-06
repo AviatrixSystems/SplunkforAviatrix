@@ -32,6 +32,7 @@ Field extractions, lookups, and CIM data normalization for Aviatrix logs ingeste
 | `aviatrix:gateway:system` | Gateway CPU/memory/disk statistics |
 | `aviatrix:controller:audit` | Controller API audit logs |
 | `aviatrix:vpn:session` | User VPN session connect/disconnect |
+| `aviatrix:firewall:tls` | DCF 10.2+ TLS ClientHello records from the L4 path (2.3.0-dev, demo pre-release) |
 
 **CIM data models:** Network Traffic, Intrusion Detection, Change Analysis, Performance, Network Sessions, Authentication
 
@@ -48,10 +49,40 @@ Pre-built dashboards for monitoring Aviatrix Cloud Firewall activity.
 - **Gateway Health** -- CPU, memory, disk, network throughput per gateway
 - **Audit Trail** -- Controller API changes, user activity, success/failure tracking
 - **VPN Sessions** -- User VPN connections: open sessions, top users by time and data, client versions, source locations
+- **Crypto Posture** (example dashboard, 2.3.0-dev) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: Crypto-BOM by application and owner, dependencies (owned, cloud, third-party), live posture, drift, legacy TLS offenders. See [Crypto Posture](#crypto-posture-dcf-102-tls-clienthello-logging) below.
 
 ## Log Ingestion
 
 These apps are designed to work with the [Aviatrix SIEM Connector](https://github.com/AviatrixSystems/aviatrix-siem-connector), which parses Aviatrix Syslog messages and posts them to Splunk via HEC (HTTP Event Collector).
+
+## Crypto Posture (DCF 10.2 TLS ClientHello logging)
+
+DCF 10.2 can log what each client **offers** in its TLS ClientHello (versions, ciphers, key-exchange groups, key shares, ALPN, SNI; on L7 also JA4 and ECH). It never logs the negotiated values or the server certificate, so the dashboard rates **client-side** readiness only. Enable it per rule: a TLS profile with `tls_log_fields_extension = ["TLS_LOG_FIELDS_ALL"]` on a rule with logging on.
+
+The SIEM connector normalizes the records to ECS/OpenTelemetry `tls.client.*` (offered values) plus `aviatrix.tls.*` (posture). L4 records arrive as `aviatrix:firewall:tls`; L7 events keep `aviatrix:firewall:l7` and gain the same fields. The TA exposes short search names (`tls_posture`, `tls_max_version`, `tls_pqc`, `tls_client_groups`, ...) and derives the posture itself when the connector did not.
+
+| `tls_posture` | Meaning |
+|---|---|
+| `pqc_ready` | hybrid/pure ML-KEM key share sent (e.g. X25519MLKEM768) |
+| `pqc_capable` | ML-KEM listed in supported groups, no key share |
+| `pqc_draft` | only the obsolete X25519Kyber768Draft00 |
+| `classical` | TLS 1.2/1.3 with classical key exchange |
+| `legacy` | SSLv3/TLS 1.0/1.1 offered, or a weak cipher (RC4, 3DES, NULL, EXPORT, anon) |
+| `unknown` | nothing parsable |
+
+L4 records come from one packet (the gateway keeps at most 4 entries per list), so they are marked `tls_parse_confidence=low` and left out of the PQC-ready KPI.
+
+**Enrichment lookups (TA-aviatrix, ship empty):**
+
+- `aviatrix_workloads.csv` -- `ip,workload,app,owner,cloud,vpc,env`; the `ip` column is CIDR (`10.1.2.3/32` for one host). Build it from a CoPilot VM inventory export: `python3 tools/lookups/copilot_workloads.py export.csv -o aviatrix_workloads.csv`. Applied to `src`/`dest` on L4, L7 and TLS events (`src_workload`, `src_app`, ...).
+- `aviatrix_dependencies.csv` -- `server_name,dependency,kind,provider,owned`; wildcard server names allowed, first match wins.
+- `aviatrix_nonbrowser_ja4.csv` -- `ja4,client`; marks non-browser clients for the decryption-readiness hint.
+
+Upload them under Settings > Lookups > Lookup table files (app TA-aviatrix). Upgrading the TA replaces these files: re-upload after an upgrade.
+
+**Alert:** `Aviatrix - New legacy TLS client` (ships disabled) fires when a workload starts offering legacy TLS after 5+ quiet minutes.
+
+**Sample data:** `tools/tls/send_sample_events.py` sends contract-shaped events for the demo personas to HEC (`--backfill`, `--live`, `--flip-after`, `--regression-after`).
 
 ## Requirements
 
