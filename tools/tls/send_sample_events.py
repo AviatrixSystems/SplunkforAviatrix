@@ -66,6 +66,10 @@ CHROME = client(["TLSv1.3", "TLSv1.2"], T13 + T12, ["X25519MLKEM768", "x25519", 
 BOTO3 = client(["TLSv1.3", "TLSv1.2"], T13 + T12, ["x25519", "secp256r1", "x448", "secp521r1", "secp384r1"],
                ["x25519"], [], ja4="t13d1812h1_85036bcba153_b26ce05bbdaa")
 
+# A modern client configured down to TLS 1.2 / classical for one legacy endpoint.
+CLASSIC12 = client(["TLSv1.2"], T12, ["x25519", "secp256r1"], [], ["http/1.1"])
+MAINFRAME = ("10.30.9.9", "mainframe-gw.demo.internal")
+
 # name, ip, owner, env, interval (s), [(path, dest_ip, sni, profile)]
 PERSONAS = [
     ("payments-api", "10.20.1.15", "payments", "prod", 3,
@@ -77,10 +81,15 @@ PERSONAS = [
     ("telemetry-agent", "10.20.1.55", "platform", "prod", 2,
      [("l7", "52.219.100.20", "s3.us-east-2.amazonaws.com", BOTO3)]),
     ("inventory-svc", "10.20.1.41", "supply", "prod", 10, [("l4", *TLS_TARGET, GO123)]),
+    # both reach tls-target with PQC but offer only TLS 1.2 to the mainframe gateway -> "Check endpoint"
+    ("reports-svc", "10.20.1.33", "analytics", "prod", 6,
+     [("l4", *TLS_TARGET, OPENSSL35), ("l4", *MAINFRAME, CLASSIC12)]),
+    ("settlement-svc", "10.20.1.34", "finance", "prod", 6,
+     [("l4", *TLS_TARGET, GO124), ("l4", *MAINFRAME, CLASSIC12)]),
 ]
 B2 = ("billing-batch-2", "10.20.1.23", "finance", "prod", 20, [("l4", *TLS_TARGET, OPENSSL102)])
 
-APPS = {'payments-api': 'payments', 'billing-batch': 'billing', 'orders-svc': 'orders', 'web-frontend': 'storefront', 'telemetry-agent': 'observability', 'inventory-svc': 'inventory', 'billing-batch-2': 'billing'}
+APPS = {'reports-svc': 'reporting', 'settlement-svc': 'settlement', 'payments-api': 'payments', 'billing-batch': 'billing', 'orders-svc': 'orders', 'web-frontend': 'storefront', 'telemetry-agent': 'observability', 'inventory-svc': 'inventory', 'billing-batch-2': 'billing'}
 
 
 def derive(c, path):
@@ -202,6 +211,7 @@ def main():
                     "api.github.com,GitHub API,third_party,GitHub,false\n"
                     "pq.cloudflareresearch.com,Cloudflare PQ test endpoint,third_party,Cloudflare,false\n"
                     "cloudflare-ech.com,Cloudflare ECH test endpoint,third_party,Cloudflare,false\n"
+                    "mainframe-gw.demo.internal,Mainframe gateway,internal,self,true\n"
                     "*.vault.azure.net,Azure Key Vault,cloud_service,Azure,false\n")
         print("wrote", args.dependencies)
         return
@@ -211,6 +221,7 @@ def main():
             for name, ip, owner, env, *_ in PERSONAS + [B2]:
                 f.write(f"{ip}/32,{name},{APPS[name]},{owner},AWS,spoke-app,{env}\n")
             f.write(f"{TLS_TARGET[0]}/32,tls-target,tls-target,platform,AWS,spoke-data,prod\n")
+            f.write(f"{MAINFRAME[0]}/32,mainframe-gw,mainframe,core-banking,AWS,spoke-data,prod\n")
         print("wrote", args.workloads)
         return
     if not args.print and not (args.hec and args.token):

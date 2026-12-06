@@ -762,6 +762,16 @@ def crypto():
 | stats count min(_time) as first max(_time) as last by app workload workload_mapped workload_owner cloud env src service service_zone dependency dep_kind_label dep_provider dep_owned posture tls_posture tls_max_version tls_pqc tls_parse_confidence ech tls_client_ja4 client_kind versions ks sg weak alpn""",
                     name="ds_tls_base")
 
+    pairs = d.search(r"""
+`aviatrix_tls` host=$gateway$
+| `aviatrix_tls_dedup`
+| `aviatrix_tls_fields`
+| where isnotnull(offer_level)
+| eval client=workload."/".tls_stack
+| stats count as Connections max(offer_level) as pair_level max(_time) as last first(app) as app first(workload_owner) as owner first(env) as env first(tls_posture) as tls_posture first(dep_kind_label) as kind first(service) as service by client workload tls_stack dependency
+| `aviatrix_tls_verdict`
+| search app=$app|s$ workload=$workload|s$ env=$env|s$ tls_posture=$posture|s$ dependency=$dependency|s$ service=$service|s$""",
+                     name="ds_tls_pairs")
     d.row(150,
           (2, stat("Workloads observed", d.chain(base, "| stats dc(workload) as value"),
                    description="Distinct clients (lookup name, else IP)")),
@@ -777,9 +787,10 @@ def crypto():
                    description="Encrypted ClientHello (L7 only): the real SNI is hidden")),
           (2, stat("Dependencies", d.chain(base, "| stats dc(dependency) as value"),
                    description="Distinct services reached: owned, cloud and third-party")),
-          (2, stat("NIST deprecation (proposed)", d.search("| makeresults | eval value=2030", name="ds_nist"),
-                   separators=False, color=MONITOR,
-                   description="NIST IR 8547 draft: quantum-vulnerable key exchange deprecated 2030, disallowed 2035")))
+          (2, stat("Clients to upgrade", d.chain(pairs, r"""
+| where match(fix, "^(Upgrade client|Fix client)")
+| stats dc(workload) as value"""), alert_color=MONITOR,
+                   description="Workloads whose likely fix is client-side (see Connections)")))
 
     d.section("Live posture", "Last 5 minutes, refreshed every 15 seconds: a remediated workload moves from Classical to Post-quantum ready here.")
     live = d.search(r"""
@@ -821,6 +832,45 @@ def crypto():
         description="Application, owner, cloud and environment come from the aviatrix_workloads lookup (CoPilot inventory). Unmapped clients are grouped as unmapped. Click a row to focus on that application.",
         drilldown=set_tokens(("app", "Application")))))
 
+    d.section("Connections and likely fix",
+              "A crypto inventory is a client and what it connects to. For each pair: what the client offers, the strongest offer any "
+              "caller sends that endpoint, and the likely fix. If other callers offer the endpoint more, the client is behind; if nobody "
+              "does but this host does elsewhere, check the endpoint. Inferred from client offers only.")
+
+    FIX_RANK = ('case(fix=="Check endpoint", 0, fix=="Upgrade client", 1, fix=="Fix client config for this endpoint", 2, '
+                'fix=="Upgrade client (endpoint unverified)", 3, 1=1, 4)')
+    FIX_TEXT = {"Check endpoint": "#fab219", "Upgrade client": "#ff8a85", "Fix client config for this endpoint": "#f4a27f", "Upgrade client (endpoint unverified)": "#ff8a85", "None needed": "#4cc94c", "high": "#c3c2b7", "medium": "#c3c2b7", "low": "#898781"}
+    d.row(440, (12, table("Connection inventory", d.chain(pairs, r"""
+| eval "Client offer"=`aviatrix_tls_level_label(pair_level)`, "Best offer to endpoint"=`aviatrix_tls_level_label(endpoint_best)`, "Last seen"=strftime(last, "%Y-%m-%d %H:%M"), _r=""" + FIX_RANK + r"""
+| sort 0 _r - Connections
+| rename workload as Client, tls_stack as Stack, app as Application, dependency as Endpoint, kind as Kind, endpoint_callers as Callers, fix as "Likely fix", fix_confidence as Confidence, why as Why
+| table Client Stack Application Endpoint Kind "Client offer" "Best offer to endpoint" Callers "Likely fix" Confidence Why Connections "Last seen" """),
+        count=10, colored={"Client offer": POSTURE_TEXT, "Best offer to endpoint": POSTURE_TEXT, "Likely fix": FIX_TEXT, "Confidence": FIX_TEXT},
+        description="Stack = short id of the client's TLS offer; one host with several stacks runs several TLS libraries or configs. Click a row to focus on that client.",
+        drilldown=set_tokens(("workload", "Client")))))
+    d.row(340,
+          (6, table("Clients to upgrade", d.chain(pairs, r"""
+| where match(fix, "^(Upgrade client|Fix client)")
+| eval fixed=if(fix=="Fix client config for this endpoint", 1, 0)
+| stats dc(tls_stack) as Stacks dc(dependency) as Endpoints sum(Connections) as Connections min(pair_level) as worst max(host_best) as best max(fixed) as cfg values(fix) as fixes first(owner) as Owner by workload app
+| eval "Weakest offer"=`aviatrix_tls_level_label(worst)`, "Best offer anywhere"=`aviatrix_tls_level_label(best)`, Action=case(best>=3 AND cfg==1, "Fix per-endpoint TLS config", best>=3, "Upgrade the lagging stack", 1=1, "Upgrade TLS library / runtime")
+| sort 0 worst - Connections
+| rename workload as Client, app as Application
+| table Client Application Owner Action "Weakest offer" "Best offer anywhere" Stacks Endpoints Connections"""),
+                    count=8, colored={"Weakest offer": POSTURE_TEXT, "Best offer anywhere": POSTURE_TEXT},
+                    description="Client-side work, ranked by weakest offer then volume",
+                    drilldown=set_tokens(("workload", "Client")))),
+          (6, table("Endpoints to check", d.chain(pairs, r"""
+| where fix=="Check endpoint"
+| stats dc(workload) as Callers sum(Connections) as Connections max(endpoint_best) as eb max(host_best) as hb values(fix_confidence) as conf first(kind) as Kind values(workload) as callers by dependency
+| eval "Best offer here"=`aviatrix_tls_level_label(eb)`, "Callers offer elsewhere"=`aviatrix_tls_level_label(hb)`, Confidence=case(isnotnull(mvfind(conf, "high")), "high", isnotnull(mvfind(conf, "medium")), "medium", 1=1, "low"), "Calling workloads"=mvjoin(mvindex(callers, 0, 2), ", ").if(mvcount(callers)>3, " +".(mvcount(callers)-3), "")
+| sort 0 - Callers - Connections
+| rename dependency as Endpoint
+| table Endpoint Kind Callers "Calling workloads" "Best offer here" "Callers offer elsewhere" Confidence Connections"""),
+                    count=8, colored={"Best offer here": POSTURE_TEXT, "Callers offer elsewhere": POSTURE_TEXT, "Confidence": FIX_TEXT},
+                    description="Every caller offers this endpoint less than it offers elsewhere: likely an endpoint constraint. Ask its owner or vendor.",
+                    drilldown=set_tokens(("dependency", "Endpoint")))))
+
     d.section("Drift", "What changed: workloads that started using TLS recently, and clients still offering the obsolete pre-standard Kyber draft.")
     d.row(330,
           (6, table("New workloads (first seen in the last 24 hours)", d.search(r"""
@@ -844,13 +894,8 @@ def crypto():
 | table Workload Application Owner Destinations "Offered groups" Connections "Last seen" """), count=7,
                     description="X25519Kyber768Draft00 (0x6399) predates ML-KEM and is no longer supported by servers: upgrade the TLS library",
                     drilldown=set_tokens(("workload", "Workload")))))
-    d.row(360,
-          (6, bar("Posture by workload", d.chain(base, r"""
-| chart sum(count) over workload by posture
-| addtotals fieldname=_total
-| sort - _total | head 15
-| fields - _total"""), colors=POSTURE_COLORS, stacked=True)),
-          (6, table("Legacy TLS offenders", d.chain(base, r"""
+    d.row(300,
+          (12, table("Legacy TLS offenders", d.chain(base, r"""
 | where tls_posture=="legacy"
 | stats sum(count) as Connections min(first) as first max(last) as last values(versions) as v values(weak) as w by app workload service
 | eval "Offered versions"=mvjoin(mvdedup(split(mvjoin(v, " "), " ")), ", "), "Weak ciphers"=mvjoin(mvfilter(w!="-"), ", "), "First seen"=strftime(first, "%Y-%m-%d %H:%M"), "Last seen"=strftime(last, "%Y-%m-%d %H:%M")
@@ -863,15 +908,15 @@ def crypto():
     d.section("Dependencies", "Every service the workloads depend on, owned or used. We see only what our workloads offer each "
               "dependency, never what the dependency itself supports: the vendor question is what to ask the provider.")
     d.row(420, (12, table("Dependencies", d.chain(base, r"""
-| eval p=posture, risk=""" + RISK + r"""
+| eval p=posture, risk=""" + RISK + r""", lvl=case(tls_posture=="pqc_ready", 3, tls_posture=="pqc_capable", 2, tls_posture=="classical" OR tls_posture=="pqc_draft", 1, tls_posture=="legacy", 0)
 | eventstats sum(count) as _total
 | sort 0 risk
-| stats first(dep_kind_label) as Kind first(dep_provider) as Provider first(dep_owned) as owned values(service) as names dc(workload) as Callers values(workload) as callers first(p) as "Weakest client offer" min(risk) as risk sum(count) as Connections max(_total) as total by dependency
-| eval "Server name"=mvjoin(mvindex(names, 0, 1), ", ").if(mvcount(names)>2, " +".(mvcount(names)-2), ""), "Calling workloads"=mvjoin(mvindex(callers, 0, 2), ", ").if(mvcount(callers)>3, " +".(mvcount(callers)-3), ""), "Share %"=round(Connections*100/total, 1), "Vendor question"=if(owned=="true", "-", "Ask for PQC roadmap")
+| stats first(dep_kind_label) as Kind first(dep_provider) as Provider first(dep_owned) as owned values(service) as names dc(workload) as Callers values(workload) as callers first(p) as "Weakest client offer" min(risk) as risk max(lvl) as bestlvl sum(count) as Connections max(_total) as total by dependency
+| eval "Server name"=mvjoin(mvindex(names, 0, 1), ", ").if(mvcount(names)>2, " +".(mvcount(names)-2), ""), "Calling workloads"=mvjoin(mvindex(callers, 0, 2), ", ").if(mvcount(callers)>3, " +".(mvcount(callers)-3), ""), "Share %"=round(Connections*100/total, 1), "Vendor question"=if(owned=="true", "-", "Ask for PQC roadmap"), "Strongest client offer"=`aviatrix_tls_level_label(bestlvl)`
 | sort 0 risk - Connections
 | rename dependency as Dependency
-| table Dependency Kind Provider "Server name" Callers "Calling workloads" "Weakest client offer" Connections "Share %" "Vendor question" """),
-        count=10, colored={"Weakest client offer": POSTURE_TEXT},
+| table Dependency Kind Provider "Server name" Callers "Calling workloads" "Weakest client offer" "Strongest client offer" Connections "Share %" "Vendor question" """),
+        count=10, colored={"Weakest client offer": POSTURE_TEXT, "Strongest client offer": POSTURE_TEXT},
         description="Kind and provider come from the aviatrix_dependencies lookup; destinations that are our own workloads count as owned. "
                     "'Weakest client offer' is the weakest posture any caller offered this dependency. Click a row to focus on it.",
         drilldown=set_tokens(("dependency", "Dependency")))))
