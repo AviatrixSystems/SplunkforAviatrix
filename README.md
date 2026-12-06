@@ -49,7 +49,7 @@ Pre-built dashboards for monitoring Aviatrix Cloud Firewall activity.
 - **Gateway Health** -- CPU, memory, disk, network throughput per gateway
 - **Audit Trail** -- Controller API changes, user activity, success/failure tracking
 - **VPN Sessions** -- User VPN connections: open sessions, top users by time and data, client versions, source locations
-- **Crypto Posture** (example dashboard, 2.3.0-dev) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: Crypto-BOM by gateway and client, connections with the likely fix (client vs endpoint), endpoints, live posture, drift, legacy TLS offenders. See [Crypto Posture](#crypto-posture-dcf-102-tls-clienthello-logging) below.
+- **Crypto Posture** (example dashboard, 2.3.0-dev) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: Crypto-BOM by gateway and client, client -> server connections with the likely fix (client vs server), external servers not offered post-quantum, live posture, drift, legacy TLS offenders. See [Crypto Posture](#crypto-posture-dcf-102-tls-clienthello-logging) below.
 
 ## Log Ingestion
 
@@ -72,9 +72,9 @@ The SIEM connector normalizes the records to ECS/OpenTelemetry `tls.client.*` (o
 
 L4 records come from one packet (the gateway keeps at most 4 entries per list), so they are marked `tls_parse_confidence=low` and left out of the PQC-ready KPI.
 
-**No enrichment required.** The dashboard identifies clients by IP and the DCF gateway that logged them (gateways map back to their VPC/VNet and cloud account), and endpoints by TLS server name, else destination IP. Workload and dependency names are planned for the log pipeline, not the app.
+**No enrichment required.** The dashboard identifies clients by IP and the DCF gateway that logged them (gateways map back to their VPC/VNet and cloud account), and servers by TLS server name, else destination IP; both are tagged internal/external. Workload and dependency names are planned for the log pipeline, not the app.
 
-**Likely fix per connection.** For each client -> endpoint pair the dashboard compares what the client offers with the strongest offer any caller sends that endpoint, and with the client's best offer anywhere: *Upgrade client*, *Fix client config for this endpoint*, *Check endpoint* (every caller does better elsewhere), or *Upgrade client (endpoint unverified)*. This is inferred from client offers only (DCF does not log the ServerHello).
+**Likely fix per connection.** For each client -> server pair the dashboard compares what the client offers with the strongest offer any caller sends that server, and with the client's best offer anywhere: *Upgrade client*, *Fix client config for this server*, *Check server* (every caller does better elsewhere), or *Upgrade client (server unverified)*. This is inferred from client offers only (DCF does not log the ServerHello).
 
 **Alert:** `Aviatrix - New legacy TLS client` (ships disabled) fires when a client starts offering legacy TLS after 5+ quiet minutes.
 
