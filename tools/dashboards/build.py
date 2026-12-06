@@ -845,6 +845,8 @@ def crypto():
         description="Posture = weakest TLS stack active on the client in its last 5 minutes (a sidecar agent cannot hide a weak app; a replaced stack drops out). Stacks = distinct TLS offers from the IP. Click a row to focus on that client.",
         drilldown=set_tokens(("client", "Client IP")))))
 
+    FOLLOWUP_TEXT = {"Not tracked": "#898781", "Not asked": "#ff8a85", "Asked": "#fab219", "Roadmap received": "#86b6ef",
+                     "Vendor says PQ supported": "#4cc94c", "Won't support": "#b3aaf2", "Closed": "#898781"}
     FIX_RANK = ('case(fix=="Check server", 0, fix=="Upgrade client", 1, fix=="Fix client config for this server", 2, '
                 'fix=="Upgrade client (server unverified)", 3, 1=1, 4)')
     FIX_TEXT = {"Check server": "#fab219", "Upgrade client": "#ff8a85", "Fix client config for this server": "#f4a27f",
@@ -923,13 +925,15 @@ def crypto():
     d.row(330, (12, table("External servers not offered post-quantum", d.chain(pairs, r"""
 | where zone=="External" AND endpoint_best<3
 | stats dc(client) as Callers values(client) as callers max(endpoint_best) as eb max(host_best) as hb sum(Connections) as Connections values(gw) as gw max(last) as last by endpoint
+| lookup aviatrix_vendor_followup server AS endpoint OUTPUT status AS "Follow-up" owner AS Owner due AS Due
+| fillnull value="Not tracked" "Follow-up"
 | eval "Best offer received"=`aviatrix_tls_level_label(eb)`, "Calling clients"=mvjoin(mvindex(callers, 0, 2), ", ").if(mvcount(callers)>3, " +".(mvcount(callers)-3), ""), Gateways=mvjoin(mvindex(gw, 0, 1), ", ").if(mvcount(gw)>2, " +".(mvcount(gw)-2), ""), "Next step"=if(hb>=3, "Ask vendor for PQC roadmap", "Upgrade callers, then ask vendor"), "Last seen"=strftime(last, "%Y-%m-%d %H:%M")
 | sort 0 eb - Connections
 | rename endpoint as Server
-| table Server Callers "Calling clients" Gateways "Best offer received" "Next step" Connections "Last seen" """),
-        count=8, colored={"Best offer received": POSTURE_TEXT},
-        description="Third-party / internet servers that no caller offers a post-quantum key share. This is about our clients' offers, not the vendor's support. Click a row to focus on it.",
-        drilldown=set_tokens(("endpoint", "Server")))))
+| table Server Callers "Calling clients" Gateways "Best offer received" "Next step" "Follow-up" Owner Due Connections "Last seen" """),
+        count=8, colored={"Best offer received": POSTURE_TEXT, "Follow-up": FOLLOWUP_TEXT},
+        description="Third-party / internet servers that no caller offers a post-quantum key share. This is about our clients' offers, not the vendor's support. Click a row to track the vendor question on the Vendor Follow-up page.",
+        drilldown=link("vendor_followup", ("server", "$row.Server.value$"), keep_time=False))))
     d.row(420, (12, table("Servers", d.chain(base, r"""
 | eval p=posture, risk=""" + RISK + r""", lvl=""" + LVL + r"""
 | eventstats sum(count) as _total

@@ -1211,6 +1211,9 @@
         "columnFormat": {
           "Best offer received": {
             "rowColors": "> table | seriesByName(\"Best offer received\") | matchValue(colors0)"
+          },
+          "Follow-up": {
+            "rowColors": "> table | seriesByName(\"Follow-up\") | matchValue(colors1)"
           }
         }
       },
@@ -1260,19 +1263,52 @@
             "match": "low",
             "value": "#898781"
           }
+        ],
+        "colors1": [
+          {
+            "match": "Not tracked",
+            "value": "#898781"
+          },
+          {
+            "match": "Not asked",
+            "value": "#ff8a85"
+          },
+          {
+            "match": "Asked",
+            "value": "#fab219"
+          },
+          {
+            "match": "Roadmap received",
+            "value": "#86b6ef"
+          },
+          {
+            "match": "Vendor says PQ supported",
+            "value": "#4cc94c"
+          },
+          {
+            "match": "Won't support",
+            "value": "#b3aaf2"
+          },
+          {
+            "match": "Closed",
+            "value": "#898781"
+          }
         ]
       },
-      "description": "Third-party / internet servers that no caller offers a post-quantum key share. This is about our clients' offers, not the vendor's support. Click a row to focus on it.",
+      "description": "Third-party / internet servers that no caller offers a post-quantum key share. This is about our clients' offers, not the vendor's support. Click a row to track the vendor question on the Vendor Follow-up page.",
       "eventHandlers": [
         {
-          "type": "drilldown.setToken",
+          "type": "drilldown.linkToDashboard",
           "options": {
+            "app": "aviatrix-security",
+            "dashboard": "vendor_followup",
             "tokens": [
               {
-                "token": "endpoint",
-                "key": "row.Server.value"
+                "token": "server",
+                "value": "$row.Server.value$"
               }
-            ]
+            ],
+            "newTab": false
           }
         }
       ]
@@ -1657,7 +1693,7 @@
       "name": "ds_41",
       "options": {
         "extend": "ds_tls_pairs",
-        "query": "| where zone==\"External\" AND endpoint_best<3\n| stats dc(client) as Callers values(client) as callers max(endpoint_best) as eb max(host_best) as hb sum(Connections) as Connections values(gw) as gw max(last) as last by endpoint\n| eval \"Best offer received\"=`aviatrix_tls_level_label(eb)`, \"Calling clients\"=mvjoin(mvindex(callers, 0, 2), \", \").if(mvcount(callers)>3, \" +\".(mvcount(callers)-3), \"\"), Gateways=mvjoin(mvindex(gw, 0, 1), \", \").if(mvcount(gw)>2, \" +\".(mvcount(gw)-2), \"\"), \"Next step\"=if(hb>=3, \"Ask vendor for PQC roadmap\", \"Upgrade callers, then ask vendor\"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort 0 eb - Connections\n| rename endpoint as Server\n| table Server Callers \"Calling clients\" Gateways \"Best offer received\" \"Next step\" Connections \"Last seen\""
+        "query": "| where zone==\"External\" AND endpoint_best<3\n| stats dc(client) as Callers values(client) as callers max(endpoint_best) as eb max(host_best) as hb sum(Connections) as Connections values(gw) as gw max(last) as last by endpoint\n| lookup aviatrix_vendor_followup server AS endpoint OUTPUT status AS \"Follow-up\" owner AS Owner due AS Due\n| fillnull value=\"Not tracked\" \"Follow-up\"\n| eval \"Best offer received\"=`aviatrix_tls_level_label(eb)`, \"Calling clients\"=mvjoin(mvindex(callers, 0, 2), \", \").if(mvcount(callers)>3, \" +\".(mvcount(callers)-3), \"\"), Gateways=mvjoin(mvindex(gw, 0, 1), \", \").if(mvcount(gw)>2, \" +\".(mvcount(gw)-2), \"\"), \"Next step\"=if(hb>=3, \"Ask vendor for PQC roadmap\", \"Upgrade callers, then ask vendor\"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort 0 eb - Connections\n| rename endpoint as Server\n| table Server Callers \"Calling clients\" Gateways \"Best offer received\" \"Next step\" \"Follow-up\" Owner Due Connections \"Last seen\""
       }
     },
     "ds_43": {

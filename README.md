@@ -49,6 +49,7 @@ Pre-built dashboards for monitoring Aviatrix Cloud Firewall activity.
 - **Gateway Health** -- CPU, memory, disk, network throughput per gateway
 - **Audit Trail** -- Controller API changes, user activity, success/failure tracking
 - **VPN Sessions** -- User VPN connections: open sessions, top users by time and data, client versions, source locations
+- **Vendor Follow-up** (2.3.0-dev) -- track the post-quantum question per external server
 - **Crypto Posture** (example dashboard, 2.3.0-dev) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: Crypto-BOM by gateway and client, client -> server connections with the likely fix (client vs server), external servers not offered post-quantum, live posture, drift, legacy TLS offenders. See [Crypto Posture](#crypto-posture-dcf-102-tls-clienthello-logging) below.
 
 ## Log Ingestion
@@ -75,6 +76,8 @@ L4 records are parsed from the first packet of the ClientHello. When one has no 
 **No enrichment required.** The dashboard identifies clients by IP and the DCF gateway that logged them (gateways map back to their VPC/VNet and cloud account), and servers by TLS server name, else destination IP; both are tagged internal/external. Workload and dependency names are planned for the log pipeline, not the app.
 
 **Likely fix per connection.** For each client -> server pair the dashboard compares what the client offers with the strongest offer any caller sends that server, and with the client's best offer anywhere: *Upgrade client*, *Fix client config for this server*, *Check server* (every caller does better elsewhere), or *Upgrade client (server unverified)*. This is inferred from client offers only (DCF does not log the ServerHello).
+
+**Vendor follow-up:** the *Vendor Follow-up* page (KV store collection `aviatrix_vendor_followup`, one record per server) tracks the post-quantum question for external servers no client offers post-quantum: vendor, status (Not asked, Asked, Roadmap received, Vendor says PQ supported, Won't support, Closed), owner, due date and notes. Clicking a row in *External servers not offered post-quantum* opens it; the status shows back on the Crypto Posture dashboard. Status is what the team recorded, not an observation. Saving needs write access to the app's KV store (admin or power by default).
 
 **Alert:** `Aviatrix - New legacy TLS client` (ships disabled) fires when a client starts offering legacy TLS after 5+ quiet minutes.
 

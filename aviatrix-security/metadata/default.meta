@@ -16,3 +16,9 @@ export = system
 
 [datamodels]
 export = system
+
+[collections]
+export = system
+
+[transforms]
+export = system
