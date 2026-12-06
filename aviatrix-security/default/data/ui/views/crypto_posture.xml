@@ -118,7 +118,7 @@
     },
     "input_endpoint": {
       "type": "input.text",
-      "title": "Server (name or IP, wildcards ok)",
+      "title": "Server or vendor domain (wildcards ok)",
       "options": {
         "token": "endpoint",
         "defaultValue": "*"
@@ -531,7 +531,7 @@
     "viz_section_26": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "#### CONNECTIONS AND LIKELY FIX (INFERRED)\nA crypto inventory is a client and the server it connects to. For each pair: what the client offers, the strongest offer any caller sends that server, and the likely fix. If other callers offer the server more, the client is behind; if nobody does but this client does elsewhere, check the server. Inferred from client offers only.",
+        "markdown": "#### CONNECTIONS AND LIKELY FIX (INFERRED)\nA crypto inventory is a client and the server it connects to. For each pair: what the client offers, the strongest offer any caller sends that server, and the likely fix. If other callers offer the server more, the client is behind; if several clients offer it less than they offer elsewhere, check the server. Inferred from client offers only.",
         "fontColor": "#c3c2b7",
         "fontSize": "custom",
         "customFontSize": 13,
@@ -668,10 +668,6 @@
             "value": "#ff8a85"
           },
           {
-            "match": "Fix client config for this server",
-            "value": "#f4a27f"
-          },
-          {
             "match": "Upgrade client (server unverified)",
             "value": "#ff8a85"
           },
@@ -700,10 +696,6 @@
           {
             "match": "Upgrade client",
             "value": "#ff8a85"
-          },
-          {
-            "match": "Fix client config for this server",
-            "value": "#f4a27f"
           },
           {
             "match": "Upgrade client (server unverified)",
@@ -999,10 +991,6 @@
             "value": "#ff8a85"
           },
           {
-            "match": "Fix client config for this server",
-            "value": "#f4a27f"
-          },
-          {
             "match": "Upgrade client (server unverified)",
             "value": "#ff8a85"
           },
@@ -1198,22 +1186,22 @@
     },
     "viz_42": {
       "type": "splunk.table",
-      "title": "External servers not offered post-quantum",
+      "title": "Third-party vendors (by domain)",
       "dataSources": {
         "primary": "ds_41"
       },
       "options": {
         "backgroundColor": "#17181b",
-        "count": 8,
+        "count": 10,
         "showInternalFields": false,
         "headerVisibility": "fixed",
         "fontSize": "small",
         "columnFormat": {
-          "Best offer received": {
-            "rowColors": "> table | seriesByName(\"Best offer received\") | matchValue(colors0)"
+          "Best client offer": {
+            "rowColors": "> table | seriesByName(\"Best client offer\") | matchValue(colors0)"
           },
-          "Follow-up": {
-            "rowColors": "> table | seriesByName(\"Follow-up\") | matchValue(colors1)"
+          "Weakest client offer": {
+            "rowColors": "> table | seriesByName(\"Weakest client offer\") | matchValue(colors1)"
           }
         }
       },
@@ -1266,49 +1254,62 @@
         ],
         "colors1": [
           {
-            "match": "Not tracked",
-            "value": "#898781"
-          },
-          {
-            "match": "Not asked",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "Asked",
-            "value": "#fab219"
-          },
-          {
-            "match": "Roadmap received",
-            "value": "#86b6ef"
-          },
-          {
-            "match": "Vendor says PQ supported",
+            "match": "Post-quantum ready",
             "value": "#4cc94c"
           },
           {
-            "match": "Won't support",
+            "match": "Post-quantum capable",
+            "value": "#4fd1d1"
+          },
+          {
+            "match": "Classical",
+            "value": "#fab219"
+          },
+          {
+            "match": "Outdated PQC draft",
             "value": "#b3aaf2"
           },
           {
-            "match": "Closed",
+            "match": "Legacy",
+            "value": "#ff8a85"
+          },
+          {
+            "match": "Unknown",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "Decrypt candidate",
+            "value": "#86b6ef"
+          },
+          {
+            "match": "Exclude",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "Decide (ECH)",
+            "value": "#fab219"
+          },
+          {
+            "match": "high",
+            "value": "#c3c2b7"
+          },
+          {
+            "match": "low",
             "value": "#898781"
           }
         ]
       },
-      "description": "Third-party / internet servers that no caller offers a post-quantum key share. This is about our clients' offers, not the vendor's support. Click a row to track the vendor question on the Vendor Follow-up page.",
+      "description": "External servers rolled up to their registrable domain. Best client offer below Post-quantum ready = none of our clients offers this vendor a PQ key share yet (about our clients' offers, not the vendor's support). Click a row to focus on that vendor.",
       "eventHandlers": [
         {
-          "type": "drilldown.linkToDashboard",
+          "type": "drilldown.setToken",
           "options": {
-            "app": "aviatrix-security",
-            "dashboard": "vendor_followup",
             "tokens": [
               {
-                "token": "server",
-                "value": "$row.Server.value$"
+                "token": "endpoint",
+                "key": "row.Vendor domain.value"
               }
-            ],
-            "newTab": false
+            ]
           }
         }
       ]
@@ -1546,14 +1547,14 @@
       "type": "ds.search",
       "name": "ds_tls_base",
       "options": {
-        "query": "`aviatrix_tls` host=$gateway$ tls_source=$source$\n| `aviatrix_tls_dedup`\n| `aviatrix_tls_fields`\n| search client=$client|s$ tls_posture=$posture|s$ endpoint=$endpoint|s$\n| eval versions=mvjoin(tls_client_versions, \" \"), ks=mvjoin(tls_client_key_shares, \" \"), sg=mvjoin(tls_client_groups, \" \"), weak=mvjoin(tls_weak_ciphers, \", \"), alpn=mvjoin(tls_client_alpn, \",\")\n| fillnull value=\"-\" client gateway endpoint zone tls_stack tls_max_version tls_pqc tls_parse_confidence tls_client_ja4 versions ks sg weak alpn\n| stats count min(_time) as first max(_time) as last by gateway client tls_stack endpoint zone posture tls_posture tls_max_version tls_pqc tls_parse_confidence ech tls_client_ja4 versions ks sg weak alpn"
+        "query": "`aviatrix_tls` host=$gateway$ tls_source=$source$\n| `aviatrix_tls_dedup`\n| `aviatrix_tls_fields`\n| search client=$client|s$ tls_posture=$posture|s$ (endpoint=$endpoint|s$ OR server_domain=$endpoint|s$)\n| eval versions=mvjoin(tls_client_versions, \" \"), ks=mvjoin(tls_client_key_shares, \" \"), sg=mvjoin(tls_client_groups, \" \"), weak=mvjoin(tls_weak_ciphers, \", \"), alpn=mvjoin(tls_client_alpn, \",\")\n| fillnull value=\"-\" client gateway endpoint server_domain zone tls_stack tls_max_version tls_pqc tls_parse_confidence tls_client_ja4 versions ks sg weak alpn\n| stats count min(_time) as first max(_time) as last by gateway client tls_stack endpoint server_domain zone posture tls_posture tls_max_version tls_pqc tls_parse_confidence ech tls_client_ja4 versions ks sg weak alpn"
       }
     },
     "ds_tls_pairs": {
       "type": "ds.search",
       "name": "ds_tls_pairs",
       "options": {
-        "query": "`aviatrix_tls` host=$gateway$\n| `aviatrix_tls_dedup`\n| `aviatrix_tls_fields`\n| where isnotnull(offer_level)\n| stats count as Connections max(offer_level) as pair_level max(_time) as last first(tls_posture) as tls_posture first(zone) as zone first(client_zone) as client_zone values(gateway) as gw by client tls_stack endpoint\n| `aviatrix_tls_verdict`\n| search client=$client|s$ tls_posture=$posture|s$ endpoint=$endpoint|s$"
+        "query": "`aviatrix_tls` host=$gateway$\n| `aviatrix_tls_dedup`\n| `aviatrix_tls_fields`\n| where isnotnull(offer_level)\n| stats count as Connections max(offer_level) as pair_level max(_time) as last first(tls_posture) as tls_posture first(zone) as zone first(client_zone) as client_zone first(server_domain) as server_domain values(gateway) as gw by client tls_stack endpoint\n| `aviatrix_tls_verdict`\n| search client=$client|s$ tls_posture=$posture|s$ (endpoint=$endpoint|s$ OR server_domain=$endpoint|s$)"
       }
     },
     "ds_4": {
@@ -1593,7 +1594,7 @@
       "name": "ds_8",
       "options": {
         "extend": "ds_tls_pairs",
-        "query": "| where match(fix, \"^(Upgrade client|Fix client)\")\n| stats dc(client) as value"
+        "query": "| where match(fix, \"^Upgrade client\")\n| stats dc(client) as value"
       }
     },
     "ds_9": {
@@ -1608,7 +1609,7 @@
       "type": "ds.search",
       "name": "ds_tls_live",
       "options": {
-        "query": "`aviatrix_tls` host=$gateway$ tls_source=$source$\n| `aviatrix_tls_dedup`\n| `aviatrix_tls_fields`\n| search client=$client|s$ endpoint=$endpoint|s$\n| timechart span=15s count by posture",
+        "query": "`aviatrix_tls` host=$gateway$ tls_source=$source$\n| `aviatrix_tls_dedup`\n| `aviatrix_tls_fields`\n| search client=$client|s$ (endpoint=$endpoint|s$ OR server_domain=$endpoint|s$)\n| timechart span=15s count by posture",
         "queryParameters": {
           "earliest": "-5m",
           "latest": "now"
@@ -1646,7 +1647,7 @@
       "name": "ds_27",
       "options": {
         "extend": "ds_tls_pairs",
-        "query": "| eval \"Client offer\"=`aviatrix_tls_level_label(pair_level)`, \"Best offer to server\"=`aviatrix_tls_level_label(endpoint_best)`, Gateway=mvjoin(gw, \", \"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\"), _r=case(fix==\"Check server\", 0, fix==\"Upgrade client\", 1, fix==\"Fix client config for this server\", 2, fix==\"Upgrade client (server unverified)\", 3, 1=1, 4)\n| sort 0 _r - Connections\n| rename client as \"Client IP\", tls_stack as Stack, endpoint as Server, zone as \"Server zone\", client_zone as \"Client zone\", endpoint_callers as Callers, fix as \"Likely fix (inferred)\", fix_confidence as Confidence, why as Why\n| table \"Client IP\" \"Client zone\" Gateway Stack Server \"Server zone\" \"Client offer\" \"Best offer to server\" Callers \"Likely fix (inferred)\" Confidence Why Connections \"Last seen\""
+        "query": "| eval \"Client offer\"=`aviatrix_tls_level_label(pair_level)`, \"Best offer to server\"=`aviatrix_tls_level_label(endpoint_best)`, Gateway=mvjoin(gw, \", \"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\"), _r=case(fix==\"Check server\", 0, fix==\"Upgrade client\", 1, fix==\"Upgrade client (server unverified)\", 2, 1=1, 3)\n| sort 0 _r - Connections\n| rename client as \"Client IP\", tls_stack as Stack, endpoint as Server, zone as \"Server zone\", client_zone as \"Client zone\", endpoint_callers as Callers, fix as \"Likely fix (inferred)\", fix_confidence as Confidence, why as Why\n| table \"Client IP\" \"Client zone\" Gateway Stack Server \"Server zone\" \"Client offer\" \"Best offer to server\" Callers \"Likely fix (inferred)\" Confidence Why Connections \"Last seen\""
       }
     },
     "ds_29": {
@@ -1654,7 +1655,7 @@
       "name": "ds_29",
       "options": {
         "extend": "ds_tls_pairs",
-        "query": "| where match(fix, \"^(Upgrade client|Fix client)\")\n| eval cfgfix=if(fix==\"Fix client config for this server\", 1, 0)\n| stats dc(endpoint) as Servers sum(Connections) as Connections min(pair_level) as worst max(host_best) as best max(cfgfix) as cfg values(gw) as gw by client\n| eval \"Weakest offer\"=`aviatrix_tls_level_label(worst)`, \"Best offer anywhere\"=`aviatrix_tls_level_label(best)`, Action=case(best>=3 AND cfg==1, \"Fix per-server config\", best>=3, \"Upgrade lagging stack\", 1=1, \"Upgrade TLS library\"), Gateway=mvjoin(gw, \", \")\n| sort 0 worst - Connections\n| rename client as \"Client IP\"\n| table \"Client IP\" Gateway Action \"Weakest offer\" \"Best offer anywhere\" Servers Connections"
+        "query": "| where match(fix, \"^Upgrade client\")\n| stats dc(endpoint) as Servers sum(Connections) as Connections min(pair_level) as worst max(host_best) as best values(gw) as gw by client\n| eval \"Weakest offer\"=`aviatrix_tls_level_label(worst)`, \"Best offer anywhere\"=`aviatrix_tls_level_label(best)`, Action=if(best>=3, \"Upgrade lagging stack\", \"Upgrade TLS library\"), Gateway=mvjoin(gw, \", \")\n| sort 0 worst - Connections\n| rename client as \"Client IP\"\n| table \"Client IP\" Gateway Action \"Weakest offer\" \"Best offer anywhere\" Servers Connections"
       }
     },
     "ds_30": {
@@ -1692,8 +1693,8 @@
       "type": "ds.chain",
       "name": "ds_41",
       "options": {
-        "extend": "ds_tls_pairs",
-        "query": "| where zone==\"External\" AND endpoint_best<3\n| stats dc(client) as Callers values(client) as callers max(endpoint_best) as eb max(host_best) as hb sum(Connections) as Connections values(gw) as gw max(last) as last by endpoint\n| lookup aviatrix_vendor_followup server AS endpoint OUTPUT status AS \"Follow-up\" owner AS Owner due AS Due\n| fillnull value=\"Not tracked\" \"Follow-up\"\n| eval \"Best offer received\"=`aviatrix_tls_level_label(eb)`, \"Calling clients\"=mvjoin(mvindex(callers, 0, 2), \", \").if(mvcount(callers)>3, \" +\".(mvcount(callers)-3), \"\"), Gateways=mvjoin(mvindex(gw, 0, 1), \", \").if(mvcount(gw)>2, \" +\".(mvcount(gw)-2), \"\"), \"Next step\"=if(hb>=3, \"Ask vendor for PQC roadmap\", \"Upgrade callers, then ask vendor\"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort 0 eb - Connections\n| rename endpoint as Server\n| table Server Callers \"Calling clients\" Gateways \"Best offer received\" \"Next step\" \"Follow-up\" Owner Due Connections \"Last seen\""
+        "extend": "ds_tls_base",
+        "query": "| where zone==\"External\"\n| eval lvl=case(tls_posture==\"pqc_ready\", 3, tls_posture==\"pqc_capable\", 2, tls_posture==\"classical\" OR tls_posture==\"pqc_draft\", 1, tls_posture==\"legacy\", 0)\n| stats dc(endpoint) as Servers values(endpoint) as eps dc(client) as Callers values(client) as callers max(lvl) as best min(lvl) as worst sum(count) as Connections values(gateway) as gw max(last) as last by server_domain\n| eval \"Best client offer\"=`aviatrix_tls_level_label(best)`, \"Weakest client offer\"=`aviatrix_tls_level_label(worst)`, \"Server names\"=mvjoin(mvindex(eps, 0, 2), \", \").if(mvcount(eps)>3, \" +\".(mvcount(eps)-3), \"\"), \"Calling clients\"=mvjoin(mvindex(callers, 0, 2), \", \").if(mvcount(callers)>3, \" +\".(mvcount(callers)-3), \"\"), Gateways=mvjoin(mvindex(gw, 0, 1), \", \").if(mvcount(gw)>2, \" +\".(mvcount(gw)-2), \"\"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort 0 best worst - Connections\n| rename server_domain as \"Vendor domain\"\n| table \"Vendor domain\" \"Best client offer\" \"Weakest client offer\" Servers \"Server names\" Callers \"Calling clients\" Gateways Connections \"Last seen\""
       }
     },
     "ds_43": {
@@ -1708,7 +1709,7 @@
       "type": "ds.search",
       "name": "ds_tls_events",
       "options": {
-        "query": "`aviatrix_tls` host=$gateway$ tls_source=$source$\n| `aviatrix_tls_fields`\n| search client=$client|s$ tls_posture=$posture|s$ endpoint=$endpoint|s$\n| head 500\n| eval Time=strftime(_time, \"%Y-%m-%d %H:%M:%S\"), Path=upper(tls_source), Versions=mvjoin(tls_client_versions, \", \"), \"Key shares\"=mvjoin(tls_client_key_shares, \", \"), \"Supported groups\"=mvjoin(tls_client_groups, \", \"), Ciphers=mvcount(tls_client_ciphers).\" offered\".if(isnotnull(tls_weak_ciphers), \" (\".mvcount(tls_weak_ciphers).\" weak)\", \"\"), ALPN=mvjoin(tls_client_alpn, \",\"), ECH=ech\n| rename gateway as Gateway, client as \"Client IP\", endpoint as Server, posture as Posture, tls_client_ja4 as JA4, tls_parse_confidence as Confidence\n| table Time Path Gateway \"Client IP\" Server Posture Versions \"Key shares\" \"Supported groups\" Ciphers ALPN JA4 ECH Confidence"
+        "query": "`aviatrix_tls` host=$gateway$ tls_source=$source$\n| `aviatrix_tls_fields`\n| search client=$client|s$ tls_posture=$posture|s$ (endpoint=$endpoint|s$ OR server_domain=$endpoint|s$)\n| head 500\n| eval Time=strftime(_time, \"%Y-%m-%d %H:%M:%S\"), Path=upper(tls_source), Versions=mvjoin(tls_client_versions, \", \"), \"Key shares\"=mvjoin(tls_client_key_shares, \", \"), \"Supported groups\"=mvjoin(tls_client_groups, \", \"), Ciphers=mvcount(tls_client_ciphers).\" offered\".if(isnotnull(tls_weak_ciphers), \" (\".mvcount(tls_weak_ciphers).\" weak)\", \"\"), ALPN=mvjoin(tls_client_alpn, \",\"), ECH=ech\n| rename gateway as Gateway, client as \"Client IP\", endpoint as Server, posture as Posture, tls_client_ja4 as JA4, tls_parse_confidence as Confidence\n| table Time Path Gateway \"Client IP\" Server Posture Versions \"Key shares\" \"Supported groups\" Ciphers ALPN JA4 ECH Confidence"
       }
     }
   },
@@ -1716,7 +1717,7 @@
     "type": "grid",
     "options": {
       "width": 1440,
-      "height": 4256
+      "height": 4306
     },
     "structure": [
       {
@@ -1936,7 +1937,7 @@
           "x": 0,
           "y": 2960,
           "w": 1440,
-          "h": 330
+          "h": 380
         }
       },
       {
@@ -1944,7 +1945,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 3290,
+          "y": 3340,
           "w": 1440,
           "h": 420
         }
@@ -1954,7 +1955,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 3710,
+          "y": 3760,
           "w": 1440,
           "h": 76
         }
@@ -1964,7 +1965,7 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 3786,
+          "y": 3836,
           "w": 1440,
           "h": 470
         }

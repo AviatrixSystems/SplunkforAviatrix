@@ -2,7 +2,6 @@
   <view name="overview" default="true" />
   <collection label="Crypto">
     <view name="crypto_posture" />
-    <view name="vendor_followup" />
   </collection>
   <collection label="Security">
     <view name="traffic_analysis" />

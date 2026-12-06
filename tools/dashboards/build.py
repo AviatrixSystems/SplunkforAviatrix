@@ -743,9 +743,9 @@ def crypto():
         ("Outdated PQC draft", "pqc_draft"), ("Legacy", "legacy"), ("Unknown", "unknown")])
     d.static_dropdown("source", "Log path", [("L4 + L7", "*"), ("L7 (JA4, ECH)", "l7"), ("L4", "l4")])
     d.text_input("client", "Client IP / CIDR")
-    d.text_input("endpoint", "Server (name or IP, wildcards ok)")
+    d.text_input("endpoint", "Server or vendor domain (wildcards ok)")
 
-    F = "search client=$client|s$ tls_posture=$posture|s$ endpoint=$endpoint|s$"
+    F = "search client=$client|s$ tls_posture=$posture|s$ (endpoint=$endpoint|s$ OR server_domain=$endpoint|s$)"
     LVL = ('case(tls_posture=="pqc_ready", 3, tls_posture=="pqc_capable", 2, tls_posture=="classical" OR '
            'tls_posture=="pqc_draft", 1, tls_posture=="legacy", 0)')
     RISK = ('case(p=="Legacy", 0, p=="Unknown", 1, p=="Outdated PQC draft", 2, p=="Classical", 3, '
@@ -766,8 +766,8 @@ def crypto():
 | `aviatrix_tls_fields`
 | """ + F + r"""
 | eval versions=mvjoin(tls_client_versions, " "), ks=mvjoin(tls_client_key_shares, " "), sg=mvjoin(tls_client_groups, " "), weak=mvjoin(tls_weak_ciphers, ", "), alpn=mvjoin(tls_client_alpn, ",")
-| fillnull value="-" client gateway endpoint zone tls_stack tls_max_version tls_pqc tls_parse_confidence tls_client_ja4 versions ks sg weak alpn
-| stats count min(_time) as first max(_time) as last by gateway client tls_stack endpoint zone posture tls_posture tls_max_version tls_pqc tls_parse_confidence ech tls_client_ja4 versions ks sg weak alpn""",
+| fillnull value="-" client gateway endpoint server_domain zone tls_stack tls_max_version tls_pqc tls_parse_confidence tls_client_ja4 versions ks sg weak alpn
+| stats count min(_time) as first max(_time) as last by gateway client tls_stack endpoint server_domain zone posture tls_posture tls_max_version tls_pqc tls_parse_confidence ech tls_client_ja4 versions ks sg weak alpn""",
                     name="ds_tls_base")
     # Verdicts need every caller of an endpoint, so they are computed before the client/posture/endpoint filters.
     pairs = d.search(r"""
@@ -775,7 +775,7 @@ def crypto():
 | `aviatrix_tls_dedup`
 | `aviatrix_tls_fields`
 | where isnotnull(offer_level)
-| stats count as Connections max(offer_level) as pair_level max(_time) as last first(tls_posture) as tls_posture first(zone) as zone first(client_zone) as client_zone values(gateway) as gw by client tls_stack endpoint
+| stats count as Connections max(offer_level) as pair_level max(_time) as last first(tls_posture) as tls_posture first(zone) as zone first(client_zone) as client_zone first(server_domain) as server_domain values(gateway) as gw by client tls_stack endpoint
 | `aviatrix_tls_verdict`
 | """ + F, name="ds_tls_pairs")
 
@@ -792,7 +792,7 @@ def crypto():
           (2, stat("Servers", d.chain(base, "| stats dc(endpoint) as value"),
                    description="Distinct server names (or IPs) reached")),
           (2, stat("Clients to upgrade", d.chain(pairs, r"""
-| where match(fix, "^(Upgrade client|Fix client)")
+| where match(fix, "^Upgrade client")
 | stats dc(client) as value"""), alert_color=MONITOR, description="Likely fix is client-side (see Connections)")),
           (2, stat("Servers to check", d.chain(pairs, r"""
 | where fix=="Check server"
@@ -803,7 +803,7 @@ def crypto():
 `aviatrix_tls` host=$gateway$ tls_source=$source$
 | `aviatrix_tls_dedup`
 | `aviatrix_tls_fields`
-| search client=$client|s$ endpoint=$endpoint|s$
+| search client=$client|s$ (endpoint=$endpoint|s$ OR server_domain=$endpoint|s$)
 | timechart span=15s count by posture""", name="ds_tls_live", earliest="-5m", latest="now", refresh="15s")
     d.row(300,
           (8, area("Connections by crypto posture (live)", live, colors=POSTURE_COLORS, stacked=True,
@@ -845,17 +845,14 @@ def crypto():
         description="Posture = weakest TLS stack active on the client in its last 5 minutes (a sidecar agent cannot hide a weak app; a replaced stack drops out). Stacks = distinct TLS offers from the IP. Click a row to focus on that client.",
         drilldown=set_tokens(("client", "Client IP")))))
 
-    FOLLOWUP_TEXT = {"Not tracked": "#898781", "Not asked": "#ff8a85", "Asked": "#fab219", "Roadmap received": "#86b6ef",
-                     "Vendor says PQ supported": "#4cc94c", "Won't support": "#b3aaf2", "Closed": "#898781"}
-    FIX_RANK = ('case(fix=="Check server", 0, fix=="Upgrade client", 1, fix=="Fix client config for this server", 2, '
-                'fix=="Upgrade client (server unverified)", 3, 1=1, 4)')
-    FIX_TEXT = {"Check server": "#fab219", "Upgrade client": "#ff8a85", "Fix client config for this server": "#f4a27f",
-                "Upgrade client (server unverified)": "#ff8a85", "None needed": "#4cc94c",
+    FIX_RANK = ('case(fix=="Check server", 0, fix=="Upgrade client", 1, '
+                'fix=="Upgrade client (server unverified)", 2, 1=1, 3)')
+    FIX_TEXT = {"Check server": "#fab219", "Upgrade client": "#ff8a85", "Upgrade client (server unverified)": "#ff8a85", "None needed": "#4cc94c",
                 "high": "#c3c2b7", "medium": "#c3c2b7", "low": "#898781"}
     d.section("Connections and likely fix (inferred)",
               "A crypto inventory is a client and the server it connects to. For each pair: what the client offers, the strongest offer any "
-              "caller sends that server, and the likely fix. If other callers offer the server more, the client is behind; if nobody "
-              "does but this client does elsewhere, check the server. Inferred from client offers only.")
+              "caller sends that server, and the likely fix. If other callers offer the server more, the client is behind; if several "
+              "clients offer it less than they offer elsewhere, check the server. Inferred from client offers only.")
     d.row(440, (12, table("Connection inventory", d.chain(pairs, r"""
 | eval "Client offer"=`aviatrix_tls_level_label(pair_level)`, "Best offer to server"=`aviatrix_tls_level_label(endpoint_best)`, Gateway=mvjoin(gw, ", "), "Last seen"=strftime(last, "%Y-%m-%d %H:%M"), _r=""" + FIX_RANK + r"""
 | sort 0 _r - Connections
@@ -866,10 +863,9 @@ def crypto():
         drilldown=set_tokens(("client", "Client IP")))))
     d.row(340,
           (6, table("Clients to upgrade (inferred)", d.chain(pairs, r"""
-| where match(fix, "^(Upgrade client|Fix client)")
-| eval cfgfix=if(fix=="Fix client config for this server", 1, 0)
-| stats dc(endpoint) as Servers sum(Connections) as Connections min(pair_level) as worst max(host_best) as best max(cfgfix) as cfg values(gw) as gw by client
-| eval "Weakest offer"=`aviatrix_tls_level_label(worst)`, "Best offer anywhere"=`aviatrix_tls_level_label(best)`, Action=case(best>=3 AND cfg==1, "Fix per-server config", best>=3, "Upgrade lagging stack", 1=1, "Upgrade TLS library"), Gateway=mvjoin(gw, ", ")
+| where match(fix, "^Upgrade client")
+| stats dc(endpoint) as Servers sum(Connections) as Connections min(pair_level) as worst max(host_best) as best values(gw) as gw by client
+| eval "Weakest offer"=`aviatrix_tls_level_label(worst)`, "Best offer anywhere"=`aviatrix_tls_level_label(best)`, Action=if(best>=3, "Upgrade lagging stack", "Upgrade TLS library"), Gateway=mvjoin(gw, ", ")
 | sort 0 worst - Connections
 | rename client as "Client IP"
 | table "Client IP" Gateway Action "Weakest offer" "Best offer anywhere" Servers Connections"""),
@@ -922,18 +918,17 @@ def crypto():
 
     d.section("Servers", "Every server (name, or IP without SNI) the clients connect to, internal or external. We see only what clients "
               "offer each server, never what the server itself supports.")
-    d.row(330, (12, table("External servers not offered post-quantum", d.chain(pairs, r"""
-| where zone=="External" AND endpoint_best<3
-| stats dc(client) as Callers values(client) as callers max(endpoint_best) as eb max(host_best) as hb sum(Connections) as Connections values(gw) as gw max(last) as last by endpoint
-| lookup aviatrix_vendor_followup server AS endpoint OUTPUT status AS "Follow-up" owner AS Owner due AS Due
-| fillnull value="Not tracked" "Follow-up"
-| eval "Best offer received"=`aviatrix_tls_level_label(eb)`, "Calling clients"=mvjoin(mvindex(callers, 0, 2), ", ").if(mvcount(callers)>3, " +".(mvcount(callers)-3), ""), Gateways=mvjoin(mvindex(gw, 0, 1), ", ").if(mvcount(gw)>2, " +".(mvcount(gw)-2), ""), "Next step"=if(hb>=3, "Ask vendor for PQC roadmap", "Upgrade callers, then ask vendor"), "Last seen"=strftime(last, "%Y-%m-%d %H:%M")
-| sort 0 eb - Connections
-| rename endpoint as Server
-| table Server Callers "Calling clients" Gateways "Best offer received" "Next step" "Follow-up" Owner Due Connections "Last seen" """),
-        count=8, colored={"Best offer received": POSTURE_TEXT, "Follow-up": FOLLOWUP_TEXT},
-        description="Third-party / internet servers that no caller offers a post-quantum key share. This is about our clients' offers, not the vendor's support. Click a row to track the vendor question on the Vendor Follow-up page.",
-        drilldown=link("vendor_followup", ("server", "$row.Server.value$"), keep_time=False))))
+    d.row(380, (12, table("Third-party vendors (by domain)", d.chain(base, r"""
+| where zone=="External"
+| eval lvl=""" + LVL + r"""
+| stats dc(endpoint) as Servers values(endpoint) as eps dc(client) as Callers values(client) as callers max(lvl) as best min(lvl) as worst sum(count) as Connections values(gateway) as gw max(last) as last by server_domain
+| eval "Best client offer"=`aviatrix_tls_level_label(best)`, "Weakest client offer"=`aviatrix_tls_level_label(worst)`, "Server names"=mvjoin(mvindex(eps, 0, 2), ", ").if(mvcount(eps)>3, " +".(mvcount(eps)-3), ""), "Calling clients"=mvjoin(mvindex(callers, 0, 2), ", ").if(mvcount(callers)>3, " +".(mvcount(callers)-3), ""), Gateways=mvjoin(mvindex(gw, 0, 1), ", ").if(mvcount(gw)>2, " +".(mvcount(gw)-2), ""), "Last seen"=strftime(last, "%Y-%m-%d %H:%M")
+| sort 0 best worst - Connections
+| rename server_domain as "Vendor domain"
+| table "Vendor domain" "Best client offer" "Weakest client offer" Servers "Server names" Callers "Calling clients" Gateways Connections "Last seen" """),
+        count=10, colored={"Best client offer": POSTURE_TEXT, "Weakest client offer": POSTURE_TEXT},
+        description="External servers rolled up to their registrable domain. Best client offer below Post-quantum ready = none of our clients offers this vendor a PQ key share yet (about our clients' offers, not the vendor's support). Click a row to focus on that vendor.",
+        drilldown=set_tokens(("endpoint", "Vendor domain")))))
     d.row(420, (12, table("Servers", d.chain(base, r"""
 | eval p=posture, risk=""" + RISK + r""", lvl=""" + LVL + r"""
 | eventstats sum(count) as _total
