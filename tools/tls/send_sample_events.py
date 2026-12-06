@@ -124,14 +124,14 @@ def derive(c, path):
         posture = "unknown"
     else:
         posture = "classical"
-    low = path == "l4" and (not ks or 4 in (len(v), len(ci), len(sg), len(ks), len(sa)))
+    low = path == "l4" and mx == "TLSv1.3" and not ks
     return {"source": path, "max_version": mx, "offers_legacy": legacy, "weak_cipher": weak, "pqc": pqc,
             "posture": posture, "parse_confidence": "low" if low else "high"}
 
 
 def event(ts, name, ip, path, dest, sni, prof, derived=True):
     gw = GATEWAYS.get(name, GW)
-    cap = (lambda xs: xs[:4]) if path == "l4" else (lambda xs: xs)  # L4 parser keeps 4 per list
+    cap = lambda xs: xs  # gateway build 10.2.0-1000.2086+ no longer caps L4 lists at 4
     c = {"versions": cap(prof["versions"]), "ciphers": cap(prof["ciphers"]), "groups": cap(prof["groups"]),
          "key_shares": cap(prof["key_shares"]), "sig_algs": cap(SIG), "alpn": cap(prof["alpn"])}
     tls_client = {"server_name": sni, "supported_versions": c["versions"], "supported_ciphers": c["ciphers"],

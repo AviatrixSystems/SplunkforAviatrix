@@ -70,7 +70,7 @@ The SIEM connector normalizes the records to ECS/OpenTelemetry `tls.client.*` (o
 | `legacy` | SSLv3/TLS 1.0/1.1 offered, or a weak cipher (RC4, 3DES, NULL, EXPORT, anon) |
 | `unknown` | nothing parsable |
 
-L4 records come from one packet (the gateway keeps at most 4 entries per list), so they are marked `tls_parse_confidence=low` and left out of the PQC-ready KPI.
+L4 records are parsed from the first packet of the ClientHello. When one offers TLS 1.3 but carries no key share (a ClientHello cut short), it is marked `tls_parse_confidence=low` and left out of the PQC-ready KPI.
 
 **No enrichment required.** The dashboard identifies clients by IP and the DCF gateway that logged them (gateways map back to their VPC/VNet and cloud account), and servers by TLS server name, else destination IP; both are tagged internal/external. Workload and dependency names are planned for the log pipeline, not the app.
 
