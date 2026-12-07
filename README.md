@@ -49,7 +49,7 @@ Pre-built dashboards for monitoring Aviatrix Cloud Firewall activity.
 - **Gateway Health** -- CPU, memory, disk, network throughput per gateway
 - **Audit Trail** -- Controller API changes, user activity, success/failure tracking
 - **VPN Sessions** -- User VPN connections: open sessions, top users by time and data, client versions, source locations
-- **Crypto Posture** (example dashboard, 2.3.0-dev) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: Crypto-BOM by gateway and client, client -> server connections with the likely fix (client vs server), third-party vendors by domain, live posture, drift, legacy TLS offenders. See [Crypto Posture](#crypto-posture-dcf-102-tls-clienthello-logging) below.
+- **Crypto Posture** (example dashboard, 2.3.0-dev) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: weak clients by gateway and client, client TLS stacks, third-party vendors by domain, live posture, drift, legacy TLS offenders. See [Crypto Posture](#crypto-posture-dcf-102-tls-clienthello-logging) below.
 
 ## Log Ingestion
 
@@ -74,7 +74,7 @@ L4 records are parsed from the first packet of the ClientHello. When one has no 
 
 **No enrichment required.** The dashboard identifies clients by IP and the DCF gateway that logged them (gateways map back to their VPC/VNet and cloud account), and servers by TLS server name, else destination IP; both are tagged internal/external. Workload and dependency names are planned for the log pipeline, not the app.
 
-**Likely fix per connection.** For each client -> server pair the dashboard compares what the client offers with the strongest offer any caller sends that server: *Upgrade client* (other callers offer it more), *Check server* (two or more clients offer it less than their main TLS stack offers elsewhere), or *Upgrade client (server unverified)*. A client's main stack is the one reaching the most servers; fleet-wide agent stacks (seen on 3+ clients, one vendor domain, e.g. a cloud management agent) never count as main. Inferred from client offers only (DCF does not log the ServerHello).
+**Weak clients, not negotiated traffic.** DCF logs the ClientHello only, so the dashboard reports what each client offers. A *weak client* (an active TLS stack with no post-quantum key share) can never negotiate post-quantum, so its connections are certainly not post-quantum; a client that offers a PQ key share gets PQ only if the server supports it, which DCF does not see. The dashboard therefore shows "Connections certainly not post-quantum" (a fact) and "Connections with a PQ offer" (an upper bound), and makes no claim about servers.
 
 **Alert:** `Aviatrix - New legacy TLS client` (ships disabled) fires when a client starts offering legacy TLS after 5+ quiet minutes.
 

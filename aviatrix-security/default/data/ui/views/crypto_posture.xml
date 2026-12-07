@@ -138,11 +138,11 @@
     }
   },
   "visualizations": {
-    "viz_10": {
+    "viz_9": {
       "type": "splunk.singlevalue",
       "title": "Clients observed",
       "dataSources": {
-        "primary": "ds_4"
+        "primary": "ds_3"
       },
       "options": {
         "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
@@ -156,31 +156,41 @@
       },
       "description": "Distinct client IPs"
     },
-    "viz_11": {
+    "viz_10": {
       "type": "splunk.singlevalue",
-      "title": "Post-quantum ready connections",
+      "title": "Weak clients",
       "dataSources": {
-        "primary": "ds_5"
+        "primary": "ds_4"
       },
       "options": {
         "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
         "trendDisplay": "off",
         "sparklineDisplay": "off",
-        "majorColor": "#0ca30c",
+        "majorColor": "> majorValue | rangeValue(alertColors)",
         "backgroundColor": "#17181b",
-        "numberPrecision": 1,
+        "numberPrecision": 0,
         "shouldUseThousandSeparators": true,
-        "majorFontSize": 34,
-        "unit": "%",
-        "unitPosition": "after"
+        "majorFontSize": 34
       },
-      "description": "Client sent an ML-KEM key share; high-confidence records only"
+      "context": {
+        "alertColors": [
+          {
+            "to": 1,
+            "value": "#f0efec"
+          },
+          {
+            "from": 1,
+            "value": "#fab219"
+          }
+        ]
+      },
+      "description": "An active TLS stack offers no post-quantum key share: these connections cannot be post-quantum"
     },
-    "viz_12": {
+    "viz_11": {
       "type": "splunk.singlevalue",
-      "title": "Clients offering legacy TLS",
+      "title": "Legacy TLS clients",
       "dataSources": {
-        "primary": "ds_6"
+        "primary": "ds_5"
       },
       "options": {
         "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
@@ -204,11 +214,41 @@
           }
         ]
       },
-      "description": "SSLv3, TLS 1.0/1.1 or a weak cipher"
+      "description": "SSLv3, TLS 1.0/1.1 or a weak cipher offered"
+    },
+    "viz_12": {
+      "type": "splunk.singlevalue",
+      "title": "Outdated PQC draft clients",
+      "dataSources": {
+        "primary": "ds_6"
+      },
+      "options": {
+        "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
+        "trendDisplay": "off",
+        "sparklineDisplay": "off",
+        "majorColor": "> majorValue | rangeValue(alertColors)",
+        "backgroundColor": "#17181b",
+        "numberPrecision": 0,
+        "shouldUseThousandSeparators": true,
+        "majorFontSize": 34
+      },
+      "context": {
+        "alertColors": [
+          {
+            "to": 1,
+            "value": "#f0efec"
+          },
+          {
+            "from": 1,
+            "value": "#fab219"
+          }
+        ]
+      },
+      "description": "Offer only the obsolete Kyber draft"
     },
     "viz_13": {
       "type": "splunk.singlevalue",
-      "title": "Servers",
+      "title": "Connections certainly not post-quantum",
       "dataSources": {
         "primary": "ds_7"
       },
@@ -216,17 +256,19 @@
         "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
         "trendDisplay": "off",
         "sparklineDisplay": "off",
-        "majorColor": "#f0efec",
+        "majorColor": "#fab219",
         "backgroundColor": "#17181b",
-        "numberPrecision": 0,
+        "numberPrecision": 1,
         "shouldUseThousandSeparators": true,
-        "majorFontSize": 34
+        "majorFontSize": 34,
+        "unit": "%",
+        "unitPosition": "after"
       },
-      "description": "Distinct server names (or IPs) reached"
+      "description": "Client offered no PQ key share, so the connection cannot be PQ (high-confidence records)"
     },
     "viz_14": {
       "type": "splunk.singlevalue",
-      "title": "Clients to upgrade",
+      "title": "Connections with a PQ offer",
       "dataSources": {
         "primary": "ds_8"
       },
@@ -234,67 +276,27 @@
         "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
         "trendDisplay": "off",
         "sparklineDisplay": "off",
-        "majorColor": "> majorValue | rangeValue(alertColors)",
+        "majorColor": "#0ca30c",
         "backgroundColor": "#17181b",
-        "numberPrecision": 0,
+        "numberPrecision": 1,
         "shouldUseThousandSeparators": true,
-        "majorFontSize": 34
+        "majorFontSize": 34,
+        "unit": "%",
+        "unitPosition": "after"
       },
-      "context": {
-        "alertColors": [
-          {
-            "to": 1,
-            "value": "#f0efec"
-          },
-          {
-            "from": 1,
-            "value": "#fab219"
-          }
-        ]
-      },
-      "description": "Likely fix is client-side (see Connections)"
+      "description": "Client sent an ML-KEM key share: PQ only if the server also supports it (upper bound)"
     },
-    "viz_15": {
-      "type": "splunk.singlevalue",
-      "title": "Servers to check",
-      "dataSources": {
-        "primary": "ds_9"
-      },
-      "options": {
-        "majorValue": "> primary | seriesByName(\"value\") | lastPoint()",
-        "trendDisplay": "off",
-        "sparklineDisplay": "off",
-        "majorColor": "> majorValue | rangeValue(alertColors)",
-        "backgroundColor": "#17181b",
-        "numberPrecision": 0,
-        "shouldUseThousandSeparators": true,
-        "majorFontSize": 34
-      },
-      "context": {
-        "alertColors": [
-          {
-            "to": 1,
-            "value": "#f0efec"
-          },
-          {
-            "from": 1,
-            "value": "#fab219"
-          }
-        ]
-      },
-      "description": "Callers do better elsewhere, not here"
-    },
-    "viz_section_16": {
+    "viz_section_15": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "#### LIVE POSTURE\nLast 5 minutes, refreshed every 15 seconds: a remediated client moves from Classical to Post-quantum ready here.",
+        "markdown": "#### LIVE POSTURE\nLast 5 minutes, refreshed every 15 seconds: an upgraded client moves from Classical to Post-quantum ready here.",
         "fontColor": "#c3c2b7",
         "fontSize": "custom",
         "customFontSize": 13,
         "backgroundColor": "transparent"
       }
     },
-    "viz_19": {
+    "viz_18": {
       "type": "splunk.area",
       "title": "Connections by crypto posture (live)",
       "dataSources": {
@@ -327,11 +329,11 @@
         "areaFillOpacity": 0.55
       }
     },
-    "viz_20": {
+    "viz_19": {
       "type": "splunk.bar",
       "title": "Key-exchange groups offered",
       "dataSources": {
-        "primary": "ds_18"
+        "primary": "ds_17"
       },
       "options": {
         "backgroundColor": "#17181b",
@@ -356,21 +358,21 @@
       },
       "description": "Key share = the client sent this group's key; supported only = listed but no key sent"
     },
-    "viz_section_21": {
+    "viz_section_20": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "#### CRYPTO-BOM\nCryptography in use, riskiest first. Gateways map back to their VPC/VNet and cloud account. Each client's most recent record wins, so a remediated client shows its new posture at once.",
+        "markdown": "#### WEAK CLIENTS\nWhat each client offers, weakest first. A client without a post-quantum key share cannot negotiate post-quantum with any server; whether a PQ offer is accepted depends on the server, which DCF does not log. Gateways map back to their VPC/VNet and cloud account.",
         "fontColor": "#c3c2b7",
         "fontSize": "custom",
         "customFontSize": 13,
         "backgroundColor": "transparent"
       }
     },
-    "viz_23": {
+    "viz_22": {
       "type": "splunk.table",
       "title": "By gateway",
       "dataSources": {
-        "primary": "ds_22"
+        "primary": "ds_21"
       },
       "options": {
         "backgroundColor": "#17181b",
@@ -447,11 +449,11 @@
         }
       ]
     },
-    "viz_25": {
+    "viz_24": {
       "type": "splunk.table",
-      "title": "Client inventory",
+      "title": "Weak clients",
       "dataSources": {
-        "primary": "ds_24"
+        "primary": "ds_23"
       },
       "options": {
         "backgroundColor": "#17181b",
@@ -513,7 +515,7 @@
           }
         ]
       },
-      "description": "Posture = weakest TLS stack active on the client in its last 5 minutes (a sidecar agent cannot hide a weak app; a replaced stack drops out). Stacks = distinct TLS offers from the IP. Click a row to focus on that client.",
+      "description": "Clients with at least one active TLS stack (seen in the client's last 5 minutes) that offers no post-quantum key share. Posture = that weakest stack. Click a row to focus on that client.",
       "eventHandlers": [
         {
           "type": "drilldown.setToken",
@@ -528,21 +530,11 @@
         }
       ]
     },
-    "viz_section_26": {
-      "type": "splunk.markdown",
-      "options": {
-        "markdown": "#### CONNECTIONS AND LIKELY FIX (INFERRED)\nA crypto inventory is a client and the server it connects to. For each pair: what the client offers, the strongest offer any caller sends that server, and the likely fix. If other callers offer the server more, the client is behind; if several clients offer it less than they offer elsewhere, check the server. Inferred from client offers only.",
-        "fontColor": "#c3c2b7",
-        "fontSize": "custom",
-        "customFontSize": 13,
-        "backgroundColor": "transparent"
-      }
-    },
-    "viz_28": {
+    "viz_26": {
       "type": "splunk.table",
-      "title": "Connection inventory",
+      "title": "Client TLS stacks",
       "dataSources": {
-        "primary": "ds_27"
+        "primary": "ds_25"
       },
       "options": {
         "backgroundColor": "#17181b",
@@ -551,17 +543,8 @@
         "headerVisibility": "fixed",
         "fontSize": "small",
         "columnFormat": {
-          "Client offer": {
-            "rowColors": "> table | seriesByName(\"Client offer\") | matchValue(colors0)"
-          },
-          "Best offer to server": {
-            "rowColors": "> table | seriesByName(\"Best offer to server\") | matchValue(colors1)"
-          },
-          "Likely fix (inferred)": {
-            "rowColors": "> table | seriesByName(\"Likely fix (inferred)\") | matchValue(colors2)"
-          },
-          "Confidence": {
-            "rowColors": "> table | seriesByName(\"Confidence\") | matchValue(colors3)"
+          "Posture": {
+            "rowColors": "> table | seriesByName(\"Posture\") | matchValue(colors0)"
           }
         }
       },
@@ -611,115 +594,9 @@
             "match": "low",
             "value": "#898781"
           }
-        ],
-        "colors1": [
-          {
-            "match": "Post-quantum ready",
-            "value": "#4cc94c"
-          },
-          {
-            "match": "Post-quantum capable",
-            "value": "#4fd1d1"
-          },
-          {
-            "match": "Classical",
-            "value": "#fab219"
-          },
-          {
-            "match": "Outdated PQC draft",
-            "value": "#b3aaf2"
-          },
-          {
-            "match": "Legacy",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "Unknown",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "Decrypt candidate",
-            "value": "#86b6ef"
-          },
-          {
-            "match": "Exclude",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "Decide (ECH)",
-            "value": "#fab219"
-          },
-          {
-            "match": "high",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "low",
-            "value": "#898781"
-          }
-        ],
-        "colors2": [
-          {
-            "match": "Check server",
-            "value": "#fab219"
-          },
-          {
-            "match": "Upgrade client",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "Upgrade client (server unverified)",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "None needed",
-            "value": "#4cc94c"
-          },
-          {
-            "match": "high",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "medium",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "low",
-            "value": "#898781"
-          }
-        ],
-        "colors3": [
-          {
-            "match": "Check server",
-            "value": "#fab219"
-          },
-          {
-            "match": "Upgrade client",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "Upgrade client (server unverified)",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "None needed",
-            "value": "#4cc94c"
-          },
-          {
-            "match": "high",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "medium",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "low",
-            "value": "#898781"
-          }
         ]
       },
-      "description": "Stack = short id of the client's TLS offer. Click a row to focus on that client.",
+      "description": "One row per distinct TLS offer from a client IP: several rows for one IP = several TLS libraries or programs (e.g. an app plus a cloud agent). Click a row to focus on that client.",
       "eventHandlers": [
         {
           "type": "drilldown.setToken",
@@ -734,300 +611,7 @@
         }
       ]
     },
-    "viz_31": {
-      "type": "splunk.table",
-      "title": "Clients to upgrade (inferred)",
-      "dataSources": {
-        "primary": "ds_29"
-      },
-      "options": {
-        "backgroundColor": "#17181b",
-        "count": 8,
-        "showInternalFields": false,
-        "headerVisibility": "fixed",
-        "fontSize": "small",
-        "columnFormat": {
-          "Weakest offer": {
-            "rowColors": "> table | seriesByName(\"Weakest offer\") | matchValue(colors0)"
-          },
-          "Best offer anywhere": {
-            "rowColors": "> table | seriesByName(\"Best offer anywhere\") | matchValue(colors1)"
-          }
-        }
-      },
-      "context": {
-        "colors0": [
-          {
-            "match": "Post-quantum ready",
-            "value": "#4cc94c"
-          },
-          {
-            "match": "Post-quantum capable",
-            "value": "#4fd1d1"
-          },
-          {
-            "match": "Classical",
-            "value": "#fab219"
-          },
-          {
-            "match": "Outdated PQC draft",
-            "value": "#b3aaf2"
-          },
-          {
-            "match": "Legacy",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "Unknown",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "Decrypt candidate",
-            "value": "#86b6ef"
-          },
-          {
-            "match": "Exclude",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "Decide (ECH)",
-            "value": "#fab219"
-          },
-          {
-            "match": "high",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "low",
-            "value": "#898781"
-          }
-        ],
-        "colors1": [
-          {
-            "match": "Post-quantum ready",
-            "value": "#4cc94c"
-          },
-          {
-            "match": "Post-quantum capable",
-            "value": "#4fd1d1"
-          },
-          {
-            "match": "Classical",
-            "value": "#fab219"
-          },
-          {
-            "match": "Outdated PQC draft",
-            "value": "#b3aaf2"
-          },
-          {
-            "match": "Legacy",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "Unknown",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "Decrypt candidate",
-            "value": "#86b6ef"
-          },
-          {
-            "match": "Exclude",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "Decide (ECH)",
-            "value": "#fab219"
-          },
-          {
-            "match": "high",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "low",
-            "value": "#898781"
-          }
-        ]
-      },
-      "description": "Client-side work, ranked by weakest offer then volume",
-      "eventHandlers": [
-        {
-          "type": "drilldown.setToken",
-          "options": {
-            "tokens": [
-              {
-                "token": "client",
-                "key": "row.Client IP.value"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "viz_32": {
-      "type": "splunk.table",
-      "title": "Servers to check (inferred)",
-      "dataSources": {
-        "primary": "ds_30"
-      },
-      "options": {
-        "backgroundColor": "#17181b",
-        "count": 8,
-        "showInternalFields": false,
-        "headerVisibility": "fixed",
-        "fontSize": "small",
-        "columnFormat": {
-          "Best offer here": {
-            "rowColors": "> table | seriesByName(\"Best offer here\") | matchValue(colors0)"
-          },
-          "Callers offer elsewhere": {
-            "rowColors": "> table | seriesByName(\"Callers offer elsewhere\") | matchValue(colors1)"
-          },
-          "Confidence": {
-            "rowColors": "> table | seriesByName(\"Confidence\") | matchValue(colors2)"
-          }
-        }
-      },
-      "context": {
-        "colors0": [
-          {
-            "match": "Post-quantum ready",
-            "value": "#4cc94c"
-          },
-          {
-            "match": "Post-quantum capable",
-            "value": "#4fd1d1"
-          },
-          {
-            "match": "Classical",
-            "value": "#fab219"
-          },
-          {
-            "match": "Outdated PQC draft",
-            "value": "#b3aaf2"
-          },
-          {
-            "match": "Legacy",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "Unknown",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "Decrypt candidate",
-            "value": "#86b6ef"
-          },
-          {
-            "match": "Exclude",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "Decide (ECH)",
-            "value": "#fab219"
-          },
-          {
-            "match": "high",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "low",
-            "value": "#898781"
-          }
-        ],
-        "colors1": [
-          {
-            "match": "Post-quantum ready",
-            "value": "#4cc94c"
-          },
-          {
-            "match": "Post-quantum capable",
-            "value": "#4fd1d1"
-          },
-          {
-            "match": "Classical",
-            "value": "#fab219"
-          },
-          {
-            "match": "Outdated PQC draft",
-            "value": "#b3aaf2"
-          },
-          {
-            "match": "Legacy",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "Unknown",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "Decrypt candidate",
-            "value": "#86b6ef"
-          },
-          {
-            "match": "Exclude",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "Decide (ECH)",
-            "value": "#fab219"
-          },
-          {
-            "match": "high",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "low",
-            "value": "#898781"
-          }
-        ],
-        "colors2": [
-          {
-            "match": "Check server",
-            "value": "#fab219"
-          },
-          {
-            "match": "Upgrade client",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "Upgrade client (server unverified)",
-            "value": "#ff8a85"
-          },
-          {
-            "match": "None needed",
-            "value": "#4cc94c"
-          },
-          {
-            "match": "high",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "medium",
-            "value": "#c3c2b7"
-          },
-          {
-            "match": "low",
-            "value": "#898781"
-          }
-        ]
-      },
-      "description": "Every caller offers this server less than it offers elsewhere: likely a server constraint. Ask its owner or vendor.",
-      "eventHandlers": [
-        {
-          "type": "drilldown.setToken",
-          "options": {
-            "tokens": [
-              {
-                "token": "endpoint",
-                "key": "row.Server.value"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "viz_section_33": {
+    "viz_section_27": {
       "type": "splunk.markdown",
       "options": {
         "markdown": "#### DRIFT\nWhat changed: clients that started using TLS recently, clients still offering the obsolete pre-standard Kyber draft, and legacy TLS.",
@@ -1037,7 +621,7 @@
         "backgroundColor": "transparent"
       }
     },
-    "viz_36": {
+    "viz_30": {
       "type": "splunk.table",
       "title": "New clients (first seen in the last 24 hours)",
       "dataSources": {
@@ -1118,11 +702,11 @@
         }
       ]
     },
-    "viz_37": {
+    "viz_31": {
       "type": "splunk.table",
       "title": "Outdated PQC draft (Kyber)",
       "dataSources": {
-        "primary": "ds_35"
+        "primary": "ds_29"
       },
       "options": {
         "backgroundColor": "#17181b",
@@ -1146,11 +730,11 @@
         }
       ]
     },
-    "viz_39": {
+    "viz_33": {
       "type": "splunk.table",
       "title": "Legacy TLS offenders",
       "dataSources": {
-        "primary": "ds_38"
+        "primary": "ds_32"
       },
       "options": {
         "backgroundColor": "#17181b",
@@ -1174,7 +758,7 @@
         }
       ]
     },
-    "viz_section_40": {
+    "viz_section_34": {
       "type": "splunk.markdown",
       "options": {
         "markdown": "#### SERVERS\nEvery server (name, or IP without SNI) the clients connect to, internal or external. We see only what clients offer each server, never what the server itself supports.",
@@ -1184,11 +768,11 @@
         "backgroundColor": "transparent"
       }
     },
-    "viz_42": {
+    "viz_36": {
       "type": "splunk.table",
       "title": "Third-party vendors (by domain)",
       "dataSources": {
-        "primary": "ds_41"
+        "primary": "ds_35"
       },
       "options": {
         "backgroundColor": "#17181b",
@@ -1299,7 +883,7 @@
           }
         ]
       },
-      "description": "External servers rolled up to their registrable domain. Best client offer below Post-quantum ready = none of our clients offers this vendor a PQ key share yet (about our clients' offers, not the vendor's support). Click a row to focus on that vendor.",
+      "description": "External servers rolled up to their registrable domain, with the offers our clients send them. Best client offer below Post-quantum ready = no client offers this vendor a PQ key share, so none of these connections can be PQ. Says nothing about what the vendor supports. Click a row to focus on that vendor.",
       "eventHandlers": [
         {
           "type": "drilldown.setToken",
@@ -1314,11 +898,11 @@
         }
       ]
     },
-    "viz_44": {
+    "viz_38": {
       "type": "splunk.table",
       "title": "Servers",
       "dataSources": {
-        "primary": "ds_43"
+        "primary": "ds_37"
       },
       "options": {
         "backgroundColor": "#17181b",
@@ -1444,17 +1028,17 @@
         }
       ]
     },
-    "viz_section_45": {
+    "viz_section_39": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "#### TLS RECORDS\nOffered, not negotiated. TCP TLS only (no QUIC). L4 records are parsed from one packet, so a large post-quantum ClientHello can be truncated: low-confidence records are left out of the PQC KPI.",
+        "markdown": "#### TLS RECORDS\nClient offers only: DCF logs the ClientHello, not the negotiated result. TCP TLS only (no QUIC). L4 records are parsed from one packet, so a large post-quantum ClientHello can be truncated: low-confidence records are left out of the PQC KPI.",
         "fontColor": "#c3c2b7",
         "fontSize": "custom",
         "customFontSize": 13,
         "backgroundColor": "transparent"
       }
     },
-    "viz_47": {
+    "viz_41": {
       "type": "splunk.table",
       "title": "ClientHello records",
       "dataSources": {
@@ -1550,11 +1134,12 @@
         "query": "`aviatrix_tls` host=$gateway$ tls_source=$source$\n| `aviatrix_tls_dedup`\n| `aviatrix_tls_fields`\n| search client=$client|s$ tls_posture=$posture|s$ (endpoint=$endpoint|s$ OR server_domain=$endpoint|s$)\n| eval versions=mvjoin(tls_client_versions, \" \"), ks=mvjoin(tls_client_key_shares, \" \"), sg=mvjoin(tls_client_groups, \" \"), weak=mvjoin(tls_weak_ciphers, \", \"), alpn=mvjoin(tls_client_alpn, \",\")\n| fillnull value=\"-\" client gateway endpoint server_domain zone tls_stack tls_max_version tls_pqc tls_parse_confidence tls_client_ja4 versions ks sg weak alpn\n| stats count min(_time) as first max(_time) as last by gateway client tls_stack endpoint server_domain zone posture tls_posture tls_max_version tls_pqc tls_parse_confidence ech tls_client_ja4 versions ks sg weak alpn"
       }
     },
-    "ds_tls_pairs": {
-      "type": "ds.search",
-      "name": "ds_tls_pairs",
+    "ds_3": {
+      "type": "ds.chain",
+      "name": "ds_3",
       "options": {
-        "query": "`aviatrix_tls` host=$gateway$\n| `aviatrix_tls_dedup`\n| `aviatrix_tls_fields`\n| where isnotnull(offer_level)\n| stats count as Connections max(offer_level) as pair_level max(_time) as last first(tls_posture) as tls_posture first(zone) as zone first(client_zone) as client_zone first(server_domain) as server_domain values(gateway) as gw by client tls_stack endpoint\n| `aviatrix_tls_verdict`\n| search client=$client|s$ tls_posture=$posture|s$ (endpoint=$endpoint|s$ OR server_domain=$endpoint|s$)"
+        "extend": "ds_tls_base",
+        "query": "| stats dc(client) as value"
       }
     },
     "ds_4": {
@@ -1562,7 +1147,7 @@
       "name": "ds_4",
       "options": {
         "extend": "ds_tls_base",
-        "query": "| stats dc(client) as value"
+        "query": "| eventstats dc(endpoint) as Servers sum(count) as Connections by client\n| sort 0 - last\n| stats first(posture) as sp first(tls_posture) as stp first(tls_max_version) as smv first(tls_pqc) as spqc first(weak) as sweak first(tls_parse_confidence) as sconf max(last) as slast max(Servers) as Servers max(Connections) as Connections values(gateway) as gw by client tls_stack\n| eventstats max(slast) as clast by client\n| where slast>=clast-300\n| eval p=sp, risk=case(p==\"Legacy\", 0, p==\"Unknown\", 1, p==\"Outdated PQC draft\", 2, p==\"Classical\", 3, p==\"Post-quantum capable\", 4, 1=1, 5)\n| mvexpand gw\n| stats min(risk) as risk max(Connections) as conns by client\n| stats count(eval(risk<5)) as value"
       }
     },
     "ds_5": {
@@ -1570,7 +1155,7 @@
       "name": "ds_5",
       "options": {
         "extend": "ds_tls_base",
-        "query": "| where tls_parse_confidence!=\"low\"\n| stats count as rows sum(count) as n sum(eval(if(tls_posture==\"pqc_ready\", count, 0))) as r\n| eval value=if(coalesce(n, 0)>0, round(r*100/n, 1), 0)"
+        "query": "| eventstats dc(endpoint) as Servers sum(count) as Connections by client\n| sort 0 - last\n| stats first(posture) as sp first(tls_posture) as stp first(tls_max_version) as smv first(tls_pqc) as spqc first(weak) as sweak first(tls_parse_confidence) as sconf max(last) as slast max(Servers) as Servers max(Connections) as Connections values(gateway) as gw by client tls_stack\n| eventstats max(slast) as clast by client\n| where slast>=clast-300\n| eval p=sp, risk=case(p==\"Legacy\", 0, p==\"Unknown\", 1, p==\"Outdated PQC draft\", 2, p==\"Classical\", 3, p==\"Post-quantum capable\", 4, 1=1, 5)\n| mvexpand gw\n| stats min(risk) as risk max(Connections) as conns by client\n| stats count(eval(risk==0)) as value"
       }
     },
     "ds_6": {
@@ -1578,7 +1163,7 @@
       "name": "ds_6",
       "options": {
         "extend": "ds_tls_base",
-        "query": "| where tls_posture==\"legacy\"\n| stats dc(client) as value"
+        "query": "| eventstats dc(endpoint) as Servers sum(count) as Connections by client\n| sort 0 - last\n| stats first(posture) as sp first(tls_posture) as stp first(tls_max_version) as smv first(tls_pqc) as spqc first(weak) as sweak first(tls_parse_confidence) as sconf max(last) as slast max(Servers) as Servers max(Connections) as Connections values(gateway) as gw by client tls_stack\n| eventstats max(slast) as clast by client\n| where slast>=clast-300\n| eval p=sp, risk=case(p==\"Legacy\", 0, p==\"Unknown\", 1, p==\"Outdated PQC draft\", 2, p==\"Classical\", 3, p==\"Post-quantum capable\", 4, 1=1, 5)\n| mvexpand gw\n| stats min(risk) as risk max(Connections) as conns by client\n| stats count(eval(risk==2)) as value"
       }
     },
     "ds_7": {
@@ -1586,23 +1171,15 @@
       "name": "ds_7",
       "options": {
         "extend": "ds_tls_base",
-        "query": "| stats dc(endpoint) as value"
+        "query": "| where tls_parse_confidence!=\"low\"\n| stats count as rows sum(count) as n sum(eval(if(tls_posture!=\"pqc_ready\", count, 0))) as w\n| eval value=if(coalesce(n, 0)>0, round(w*100/n, 1), 0)"
       }
     },
     "ds_8": {
       "type": "ds.chain",
       "name": "ds_8",
       "options": {
-        "extend": "ds_tls_pairs",
-        "query": "| where match(fix, \"^Upgrade client\")\n| stats dc(client) as value"
-      }
-    },
-    "ds_9": {
-      "type": "ds.chain",
-      "name": "ds_9",
-      "options": {
-        "extend": "ds_tls_pairs",
-        "query": "| where fix==\"Check server\"\n| stats dc(endpoint) as value"
+        "extend": "ds_tls_base",
+        "query": "| where tls_parse_confidence!=\"low\"\n| stats count as rows sum(count) as n sum(eval(if(tls_posture==\"pqc_ready\", count, 0))) as r\n| eval value=if(coalesce(n, 0)>0, round(r*100/n, 1), 0)"
       }
     },
     "ds_tls_live": {
@@ -1618,52 +1195,36 @@
         "refreshType": "delay"
       }
     },
-    "ds_18": {
+    "ds_17": {
       "type": "ds.chain",
-      "name": "ds_18",
+      "name": "ds_17",
       "options": {
         "extend": "ds_tls_base",
         "query": "| eval ksmv=split(ks, \" \"), sgmv=split(sg, \" \")\n| eval e=mvappend(mvmap(ksmv, \"Key share|\".ksmv), mvmap(sgmv, \"Supported|\".sgmv))\n| mvexpand e\n| eval kind=mvindex(split(e, \"|\"), 0), group=mvindex(split(e, \"|\"), 1)\n| where group!=\"-\"\n| chart sum(count) over group by kind\n| eval \"Supported only\"=max(coalesce(Supported, 0)-coalesce('Key share', 0), 0)\n| sort - \"Key share\" | head 10\n| fields group \"Key share\" \"Supported only\""
       }
     },
-    "ds_22": {
+    "ds_21": {
       "type": "ds.chain",
-      "name": "ds_22",
+      "name": "ds_21",
       "options": {
         "extend": "ds_tls_base",
         "query": "| eventstats dc(endpoint) as Servers sum(count) as Connections by client\n| sort 0 - last\n| stats first(posture) as sp first(tls_posture) as stp first(tls_max_version) as smv first(tls_pqc) as spqc first(weak) as sweak first(tls_parse_confidence) as sconf max(last) as slast max(Servers) as Servers max(Connections) as Connections values(gateway) as gw by client tls_stack\n| eventstats max(slast) as clast by client\n| where slast>=clast-300\n| eval p=sp, risk=case(p==\"Legacy\", 0, p==\"Unknown\", 1, p==\"Outdated PQC draft\", 2, p==\"Classical\", 3, p==\"Post-quantum capable\", 4, 1=1, 5)\n| mvexpand gw\n| sort 0 risk\n| stats first(p) as p first(stp) as tp max(Connections) as conns max(slast) as last min(risk) as risk by gw client\n| rename gw as gateway\n| stats dc(client) as Clients sum(conns) as Connections min(risk) as risk dc(eval(if(tp==\"pqc_ready\", client, null()))) as ready dc(eval(if(tp==\"pqc_capable\", client, null()))) as capable dc(eval(if(tp==\"classical\", client, null()))) as classical dc(eval(if(tp==\"pqc_draft\", client, null()))) as draft dc(eval(if(tp==\"legacy\", client, null()))) as legacy max(eps) as eps max(last) as last by gateway\n| eval Posture=case(risk==0, \"Legacy\", risk==1, \"Unknown\", risk==2, \"Outdated PQC draft\", risk==3, \"Classical\", risk==4, \"Post-quantum capable\", 1=1, \"Post-quantum ready\"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M:%S\")\n| sort 0 risk - Connections\n| rename gateway as Gateway, ready as \"PQ ready\", capable as \"PQ capable\", classical as Classical, draft as \"Outdated draft\", legacy as Legacy\n| table Gateway Posture Clients \"PQ ready\" \"PQ capable\" Classical \"Outdated draft\" Legacy Connections \"Last seen\""
       }
     },
-    "ds_24": {
+    "ds_23": {
       "type": "ds.chain",
-      "name": "ds_24",
+      "name": "ds_23",
       "options": {
         "extend": "ds_tls_base",
-        "query": "| eventstats dc(endpoint) as Servers sum(count) as Connections by client\n| sort 0 - last\n| stats first(posture) as sp first(tls_posture) as stp first(tls_max_version) as smv first(tls_pqc) as spqc first(weak) as sweak first(tls_parse_confidence) as sconf max(last) as slast max(Servers) as Servers max(Connections) as Connections values(gateway) as gw by client tls_stack\n| eventstats max(slast) as clast by client\n| where slast>=clast-300\n| eval p=sp, risk=case(p==\"Legacy\", 0, p==\"Unknown\", 1, p==\"Outdated PQC draft\", 2, p==\"Classical\", 3, p==\"Post-quantum capable\", 4, 1=1, 5)\n| mvexpand gw\n| sort 0 risk\n| stats first(p) as Posture first(smv) as \"Max TLS offered\" first(spqc) as pqc first(sweak) as weak first(sconf) as Confidence dc(tls_stack) as Stacks max(Servers) as Servers max(Connections) as Connections values(gw) as gw max(slast) as last min(risk) as risk by client\n| eval \"PQ key exchange\"=case(pqc==\"keyshare\", \"Key share sent\", pqc==\"offered\", \"Listed only\", pqc==\"draft\", \"Outdated draft\", 1=1, \"None\"), \"Weak ciphers\"=if(weak==\"-\", \"\", weak), Gateway=mvjoin(gw, \", \"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M:%S\")\n| sort 0 risk - Connections\n| rename client as \"Client IP\"\n| table \"Client IP\" Gateway Posture \"Max TLS offered\" \"PQ key exchange\" Stacks Servers Connections \"Weak ciphers\" Confidence \"Last seen\""
+        "query": "| eventstats dc(endpoint) as Servers sum(count) as Connections by client\n| sort 0 - last\n| stats first(posture) as sp first(tls_posture) as stp first(tls_max_version) as smv first(tls_pqc) as spqc first(weak) as sweak first(tls_parse_confidence) as sconf max(last) as slast max(Servers) as Servers max(Connections) as Connections values(gateway) as gw by client tls_stack\n| eventstats max(slast) as clast by client\n| where slast>=clast-300\n| eval p=sp, risk=case(p==\"Legacy\", 0, p==\"Unknown\", 1, p==\"Outdated PQC draft\", 2, p==\"Classical\", 3, p==\"Post-quantum capable\", 4, 1=1, 5)\n| mvexpand gw\n| sort 0 risk\n| stats first(p) as Posture first(smv) as \"Max TLS offered\" first(spqc) as pqc first(sweak) as weak first(sconf) as Confidence dc(tls_stack) as Stacks max(Servers) as Servers max(Connections) as Connections values(gw) as gw max(slast) as last min(risk) as risk by client\n| eval \"PQ key exchange\"=case(pqc==\"keyshare\", \"Key share sent\", pqc==\"offered\", \"Listed only\", pqc==\"draft\", \"Outdated draft\", 1=1, \"None\"), \"Weak ciphers\"=if(weak==\"-\", \"\", weak), Gateway=mvjoin(gw, \", \"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M:%S\")\n| where risk<5\n| sort 0 risk - Connections\n| rename client as \"Client IP\"\n| table \"Client IP\" Gateway Posture \"Max TLS offered\" \"PQ key exchange\" Stacks Servers Connections \"Weak ciphers\" Confidence \"Last seen\""
       }
     },
-    "ds_27": {
+    "ds_25": {
       "type": "ds.chain",
-      "name": "ds_27",
+      "name": "ds_25",
       "options": {
-        "extend": "ds_tls_pairs",
-        "query": "| eval \"Client offer\"=`aviatrix_tls_level_label(pair_level)`, \"Best offer to server\"=`aviatrix_tls_level_label(endpoint_best)`, Gateway=mvjoin(gw, \", \"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\"), _r=case(fix==\"Check server\", 0, fix==\"Upgrade client\", 1, fix==\"Upgrade client (server unverified)\", 2, 1=1, 3)\n| sort 0 _r - Connections\n| rename client as \"Client IP\", tls_stack as Stack, endpoint as Server, zone as \"Server zone\", client_zone as \"Client zone\", endpoint_callers as Callers, fix as \"Likely fix (inferred)\", fix_confidence as Confidence, why as Why\n| table \"Client IP\" \"Client zone\" Gateway Stack Server \"Server zone\" \"Client offer\" \"Best offer to server\" Callers \"Likely fix (inferred)\" Confidence Why Connections \"Last seen\""
-      }
-    },
-    "ds_29": {
-      "type": "ds.chain",
-      "name": "ds_29",
-      "options": {
-        "extend": "ds_tls_pairs",
-        "query": "| where match(fix, \"^Upgrade client\")\n| stats dc(endpoint) as Servers sum(Connections) as Connections min(pair_level) as worst max(host_best) as best values(gw) as gw by client\n| eval \"Weakest offer\"=`aviatrix_tls_level_label(worst)`, \"Best offer anywhere\"=`aviatrix_tls_level_label(best)`, Action=if(best>=3, \"Upgrade lagging stack\", \"Upgrade TLS library\"), Gateway=mvjoin(gw, \", \")\n| sort 0 worst - Connections\n| rename client as \"Client IP\"\n| table \"Client IP\" Gateway Action \"Weakest offer\" \"Best offer anywhere\" Servers Connections"
-      }
-    },
-    "ds_30": {
-      "type": "ds.chain",
-      "name": "ds_30",
-      "options": {
-        "extend": "ds_tls_pairs",
-        "query": "| where fix==\"Check server\"\n| stats dc(client) as Callers sum(Connections) as Connections max(endpoint_best) as eb max(host_best) as hb values(fix_confidence) as conf first(zone) as Zone values(client) as callers by endpoint\n| eval \"Best offer here\"=`aviatrix_tls_level_label(eb)`, \"Callers offer elsewhere\"=`aviatrix_tls_level_label(hb)`, Confidence=case(isnotnull(mvfind(conf, \"high\")), \"high\", isnotnull(mvfind(conf, \"medium\")), \"medium\", 1=1, \"low\"), \"Calling clients\"=mvjoin(mvindex(callers, 0, 2), \", \").if(mvcount(callers)>3, \" +\".(mvcount(callers)-3), \"\")\n| sort 0 - Callers - Connections\n| rename endpoint as Server\n| table Server Zone Callers \"Calling clients\" \"Best offer here\" \"Callers offer elsewhere\" Confidence"
+        "extend": "ds_tls_base",
+        "query": "| sort 0 - last\n| stats first(posture) as Posture first(tls_max_version) as \"Max TLS offered\" first(tls_pqc) as pqc first(ks) as ks first(weak) as weak sum(count) as Connections dc(endpoint) as Servers values(endpoint) as eps values(gateway) as gw max(last) as last by client tls_stack\n| eval p=Posture, risk=case(p==\"Legacy\", 0, p==\"Unknown\", 1, p==\"Outdated PQC draft\", 2, p==\"Classical\", 3, p==\"Post-quantum capable\", 4, 1=1, 5), \"PQ key exchange\"=case(pqc==\"keyshare\", \"Key share sent\", pqc==\"offered\", \"Listed only\", pqc==\"draft\", \"Outdated draft\", 1=1, \"None\"), \"Key shares\"=if(ks==\"-\", \"\", replace(ks, \" \", \", \")), \"Weak ciphers\"=if(weak==\"-\", \"\", weak), \"Server names\"=mvjoin(mvindex(eps, 0, 2), \", \").if(mvcount(eps)>3, \" +\".(mvcount(eps)-3), \"\"), Gateway=mvjoin(gw, \", \"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M:%S\")\n| sort 0 client risk\n| rename client as \"Client IP\", tls_stack as Stack\n| table \"Client IP\" Stack Gateway Posture \"Max TLS offered\" \"PQ key exchange\" \"Key shares\" \"Weak ciphers\" Servers \"Server names\" Connections \"Last seen\""
       }
     },
     "ds_tls_new": {
@@ -1673,33 +1234,33 @@
         "query": "`aviatrix_tls` host=$gateway$ earliest=-7d@h latest=now\n| `aviatrix_tls_fields`\n| stats min(_time) as first max(_time) as last count values(posture) as postures dc(endpoint) as Servers values(gateway) as gw by client\n| where first>=relative_time(now(), \"-24h\")\n| eval Posture=case(isnotnull(mvfind(postures, \"^Legacy\")), \"Legacy\", isnotnull(mvfind(postures, \"draft\")), \"Outdated PQC draft\", isnotnull(mvfind(postures, \"Classical\")), \"Classical\", isnotnull(mvfind(postures, \"capable\")), \"Post-quantum capable\", isnotnull(mvfind(postures, \"ready\")), \"Post-quantum ready\", 1=1, \"Unknown\"), Gateway=mvjoin(gw, \", \"), \"First seen\"=strftime(first, \"%Y-%m-%d %H:%M\"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort - first\n| rename client as \"Client IP\", count as Connections\n| table \"Client IP\" Gateway Posture Servers Connections \"First seen\" \"Last seen\""
       }
     },
-    "ds_35": {
+    "ds_29": {
       "type": "ds.chain",
-      "name": "ds_35",
+      "name": "ds_29",
       "options": {
         "extend": "ds_tls_base",
         "query": "| where tls_pqc==\"draft\"\n| stats sum(count) as Connections values(endpoint) as eps values(sg) as groups values(gateway) as gw max(last) as last by client\n| eval Servers=mvjoin(mvindex(eps, 0, 1), \", \").if(mvcount(eps)>2, \" +\".(mvcount(eps)-2), \"\"), \"Offered groups\"=mvindex(groups, 0), Gateway=mvjoin(gw, \", \"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort - Connections\n| rename client as \"Client IP\"\n| table \"Client IP\" Gateway Servers \"Offered groups\" Connections \"Last seen\""
       }
     },
-    "ds_38": {
+    "ds_32": {
       "type": "ds.chain",
-      "name": "ds_38",
+      "name": "ds_32",
       "options": {
         "extend": "ds_tls_base",
         "query": "| where tls_posture==\"legacy\"\n| stats sum(count) as Connections min(first) as first max(last) as last values(versions) as v values(weak) as w by gateway client endpoint\n| eval \"Offered versions\"=mvjoin(mvdedup(split(mvjoin(v, \" \"), \" \")), \", \"), \"Weak ciphers\"=mvjoin(mvfilter(w!=\"-\"), \", \"), \"First seen\"=strftime(first, \"%Y-%m-%d %H:%M\"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort - Connections\n| rename client as \"Client IP\", gateway as Gateway, endpoint as Server\n| table \"Client IP\" Gateway Server \"Offered versions\" \"Weak ciphers\" Connections \"First seen\" \"Last seen\""
       }
     },
-    "ds_41": {
+    "ds_35": {
       "type": "ds.chain",
-      "name": "ds_41",
+      "name": "ds_35",
       "options": {
         "extend": "ds_tls_base",
         "query": "| where zone==\"External\"\n| eval lvl=case(tls_posture==\"pqc_ready\", 3, tls_posture==\"pqc_capable\", 2, tls_posture==\"classical\" OR tls_posture==\"pqc_draft\", 1, tls_posture==\"legacy\", 0)\n| stats dc(endpoint) as Servers values(endpoint) as eps dc(client) as Callers values(client) as callers max(lvl) as best min(lvl) as worst sum(count) as Connections values(gateway) as gw max(last) as last by server_domain\n| eval \"Best client offer\"=`aviatrix_tls_level_label(best)`, \"Weakest client offer\"=`aviatrix_tls_level_label(worst)`, \"Server names\"=mvjoin(mvindex(eps, 0, 2), \", \").if(mvcount(eps)>3, \" +\".(mvcount(eps)-3), \"\"), \"Calling clients\"=mvjoin(mvindex(callers, 0, 2), \", \").if(mvcount(callers)>3, \" +\".(mvcount(callers)-3), \"\"), Gateways=mvjoin(mvindex(gw, 0, 1), \", \").if(mvcount(gw)>2, \" +\".(mvcount(gw)-2), \"\"), \"Last seen\"=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort 0 best worst - Connections\n| rename server_domain as \"Vendor domain\"\n| table \"Vendor domain\" \"Best client offer\" \"Weakest client offer\" Servers \"Server names\" Callers \"Calling clients\" Gateways Connections \"Last seen\""
       }
     },
-    "ds_43": {
+    "ds_37": {
       "type": "ds.chain",
-      "name": "ds_43",
+      "name": "ds_37",
       "options": {
         "extend": "ds_tls_base",
         "query": "| eval p=posture, risk=case(p==\"Legacy\", 0, p==\"Unknown\", 1, p==\"Outdated PQC draft\", 2, p==\"Classical\", 3, p==\"Post-quantum capable\", 4, 1=1, 5), lvl=case(tls_posture==\"pqc_ready\", 3, tls_posture==\"pqc_capable\", 2, tls_posture==\"classical\" OR tls_posture==\"pqc_draft\", 1, tls_posture==\"legacy\", 0)\n| eventstats sum(count) as _total\n| sort 0 risk\n| stats first(zone) as Zone dc(client) as Callers values(client) as callers values(gateway) as gw first(p) as \"Weakest client offer\" min(risk) as risk max(lvl) as bestlvl sum(count) as Connections max(_total) as total by endpoint\n| eval \"Strongest client offer\"=`aviatrix_tls_level_label(bestlvl)`, \"Calling clients\"=mvjoin(mvindex(callers, 0, 2), \", \").if(mvcount(callers)>3, \" +\".(mvcount(callers)-3), \"\"), Gateways=mvjoin(mvindex(gw, 0, 1), \", \").if(mvcount(gw)>2, \" +\".(mvcount(gw)-2), \"\"), \"Share %\"=round(Connections*100/total, 1)\n| sort 0 risk - Connections\n| rename endpoint as Server\n| table Server Zone Callers \"Calling clients\" Gateways \"Weakest client offer\" \"Strongest client offer\" Connections \"Share %\""
@@ -1717,11 +1278,11 @@
     "type": "grid",
     "options": {
       "width": 1440,
-      "height": 4306
+      "height": 3830
     },
     "structure": [
       {
-        "item": "viz_10",
+        "item": "viz_9",
         "type": "block",
         "position": {
           "x": 0,
@@ -1731,7 +1292,7 @@
         }
       },
       {
-        "item": "viz_11",
+        "item": "viz_10",
         "type": "block",
         "position": {
           "x": 240,
@@ -1741,7 +1302,7 @@
         }
       },
       {
-        "item": "viz_12",
+        "item": "viz_11",
         "type": "block",
         "position": {
           "x": 480,
@@ -1751,10 +1312,20 @@
         }
       },
       {
-        "item": "viz_13",
+        "item": "viz_12",
         "type": "block",
         "position": {
           "x": 720,
+          "y": 0,
+          "w": 240,
+          "h": 150
+        }
+      },
+      {
+        "item": "viz_13",
+        "type": "block",
+        "position": {
+          "x": 960,
           "y": 0,
           "w": 240,
           "h": 150
@@ -1764,16 +1335,6 @@
         "item": "viz_14",
         "type": "block",
         "position": {
-          "x": 960,
-          "y": 0,
-          "w": 240,
-          "h": 150
-        }
-      },
-      {
-        "item": "viz_15",
-        "type": "block",
-        "position": {
           "x": 1200,
           "y": 0,
           "w": 240,
@@ -1781,7 +1342,7 @@
         }
       },
       {
-        "item": "viz_section_16",
+        "item": "viz_section_15",
         "type": "block",
         "position": {
           "x": 0,
@@ -1791,7 +1352,7 @@
         }
       },
       {
-        "item": "viz_19",
+        "item": "viz_18",
         "type": "block",
         "position": {
           "x": 0,
@@ -1801,7 +1362,7 @@
         }
       },
       {
-        "item": "viz_20",
+        "item": "viz_19",
         "type": "block",
         "position": {
           "x": 960,
@@ -1811,7 +1372,7 @@
         }
       },
       {
-        "item": "viz_section_21",
+        "item": "viz_section_20",
         "type": "block",
         "position": {
           "x": 0,
@@ -1821,7 +1382,7 @@
         }
       },
       {
-        "item": "viz_23",
+        "item": "viz_22",
         "type": "block",
         "position": {
           "x": 0,
@@ -1831,7 +1392,7 @@
         }
       },
       {
-        "item": "viz_25",
+        "item": "viz_24",
         "type": "block",
         "position": {
           "x": 0,
@@ -1841,51 +1402,61 @@
         }
       },
       {
-        "item": "viz_section_26",
+        "item": "viz_26",
         "type": "block",
         "position": {
           "x": 0,
           "y": 1322,
           "w": 1440,
+          "h": 380
+        }
+      },
+      {
+        "item": "viz_section_27",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 1702,
+          "w": 1440,
           "h": 76
         }
       },
       {
-        "item": "viz_28",
+        "item": "viz_30",
         "type": "block",
         "position": {
           "x": 0,
-          "y": 1398,
-          "w": 1440,
-          "h": 440
+          "y": 1778,
+          "w": 720,
+          "h": 330
         }
       },
       {
         "item": "viz_31",
         "type": "block",
         "position": {
-          "x": 0,
-          "y": 1838,
-          "w": 720,
-          "h": 340
-        }
-      },
-      {
-        "item": "viz_32",
-        "type": "block",
-        "position": {
           "x": 720,
-          "y": 1838,
+          "y": 1778,
           "w": 720,
-          "h": 340
+          "h": 330
         }
       },
       {
-        "item": "viz_section_33",
+        "item": "viz_33",
         "type": "block",
         "position": {
           "x": 0,
-          "y": 2178,
+          "y": 2108,
+          "w": 1440,
+          "h": 300
+        }
+      },
+      {
+        "item": "viz_section_34",
+        "type": "block",
+        "position": {
+          "x": 0,
+          "y": 2408,
           "w": 1440,
           "h": 76
         }
@@ -1895,77 +1466,37 @@
         "type": "block",
         "position": {
           "x": 0,
-          "y": 2254,
-          "w": 720,
-          "h": 330
-        }
-      },
-      {
-        "item": "viz_37",
-        "type": "block",
-        "position": {
-          "x": 720,
-          "y": 2254,
-          "w": 720,
-          "h": 330
-        }
-      },
-      {
-        "item": "viz_39",
-        "type": "block",
-        "position": {
-          "x": 0,
-          "y": 2584,
-          "w": 1440,
-          "h": 300
-        }
-      },
-      {
-        "item": "viz_section_40",
-        "type": "block",
-        "position": {
-          "x": 0,
-          "y": 2884,
-          "w": 1440,
-          "h": 76
-        }
-      },
-      {
-        "item": "viz_42",
-        "type": "block",
-        "position": {
-          "x": 0,
-          "y": 2960,
+          "y": 2484,
           "w": 1440,
           "h": 380
         }
       },
       {
-        "item": "viz_44",
+        "item": "viz_38",
         "type": "block",
         "position": {
           "x": 0,
-          "y": 3340,
+          "y": 2864,
           "w": 1440,
           "h": 420
         }
       },
       {
-        "item": "viz_section_45",
+        "item": "viz_section_39",
         "type": "block",
         "position": {
           "x": 0,
-          "y": 3760,
+          "y": 3284,
           "w": 1440,
           "h": 76
         }
       },
       {
-        "item": "viz_47",
+        "item": "viz_41",
         "type": "block",
         "position": {
           "x": 0,
-          "y": 3836,
+          "y": 3360,
           "w": 1440,
           "h": 470
         }
