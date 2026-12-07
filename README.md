@@ -32,7 +32,7 @@ Field extractions, lookups, and CIM data normalization for Aviatrix logs ingeste
 | `aviatrix:gateway:system` | Gateway CPU/memory/disk statistics |
 | `aviatrix:controller:audit` | Controller API audit logs |
 | `aviatrix:vpn:session` | User VPN session connect/disconnect |
-| `aviatrix:firewall:tls` | DCF 10.2+ TLS ClientHello records from the L4 path (2.3.0-dev, demo pre-release) |
+| `aviatrix:firewall:tls` | DCF 10.2+ TLS ClientHello records from the L4 path (2.3.0+) |
 
 **CIM data models:** Network Traffic, Intrusion Detection, Change Analysis, Performance, Network Sessions, Authentication
 
@@ -49,13 +49,13 @@ Pre-built dashboards for monitoring Aviatrix Cloud Firewall activity.
 - **Gateway Health** -- CPU, memory, disk, network throughput per gateway
 - **Audit Trail** -- Controller API changes, user activity, success/failure tracking
 - **VPN Sessions** -- User VPN connections: open sessions, top users by time and data, client versions, source locations
-- **Crypto Posture** (example dashboard, 2.3.0-dev) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: weak clients by gateway and client, client TLS stacks, third-party vendors by domain, live posture, drift, legacy TLS offenders. See [Crypto Posture](#crypto-posture-dcf-102-tls-clienthello-logging) below.
+- **Cryptography** (example dashboard, 2.3.0) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: weak clients by gateway and client, client TLS stacks, third-party vendors by domain, live posture, drift, legacy TLS offenders. See [Cryptography](#cryptography-dcf-102-tls-clienthello-logging) below.
 
 ## Log Ingestion
 
 These apps are designed to work with the [Aviatrix SIEM Connector](https://github.com/AviatrixSystems/aviatrix-siem-connector), which parses Aviatrix Syslog messages and posts them to Splunk via HEC (HTTP Event Collector).
 
-## Crypto Posture (DCF 10.2 TLS ClientHello logging)
+## Cryptography (DCF 10.2 TLS ClientHello logging)
 
 DCF 10.2 can log what each client **offers** in its TLS ClientHello (versions, ciphers, key-exchange groups, key shares, ALPN, SNI; on L7 also JA4 and ECH). It never logs the negotiated values or the server certificate, so the dashboard rates **client-side** readiness only. Enable it per rule: a TLS profile with `tls_log_fields_extension = ["TLS_LOG_FIELDS_ALL"]` on a rule with logging on.
 

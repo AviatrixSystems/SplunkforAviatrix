@@ -1,5 +1,20 @@
 # Aviatrix Security - Release Notes
 
+## Version 2.3.0
+
+Requires Aviatrix Add-on for Splunk 2.3.0 for the Cryptography dashboard (the other dashboards still work with 2.0.2 and later). Data for it needs Aviatrix DCF 10.2+ TLS logging and a SIEM connector that sends the TLS fields.
+
+- **New dashboard: Cryptography** (Security menu). Post-quantum readiness of every client from what it offers in DCF TLS ClientHello logs: no agents, no decryption.
+  - KPIs: clients observed, weak clients, legacy TLS clients, outdated PQC draft (Kyber) clients, share of connections that are certainly not post-quantum, and share with a post-quantum key-share offer (an upper bound: DCF doesn't log what the server picked).
+  - Live posture chart (last 5 minutes, 15-second refresh) and the key-exchange groups clients offer.
+  - **Weak clients**: by gateway, by client and by TLS stack. A client IP can run several TLS stacks (for example an app plus a cloud agent); a client is weak if any stack it used in its last 5 minutes offers no post-quantum key share.
+  - **Drift**: new clients (last 24 hours vs the previous 7 days), clients still offering the pre-standard Kyber draft, and legacy TLS offenders.
+  - **Servers**: third-party vendors rolled up to their registrable domain, and every server with the weakest and strongest offer clients sent it. These show client offers only, never what a server supports.
+  - Filters: time, gateway, posture, log path (L4/L7), client IP or CIDR, and server or vendor domain. Clicking a row filters the dashboard to that gateway, client or domain.
+- **New alert: "Aviatrix - New legacy TLS client"** (ships disabled). Fires when a client starts offering SSLv3/TLS 1.0/1.1 or a weak cipher after 5 quiet minutes; suppressed per client for 10 minutes.
+- New macros: `aviatrix_tls`, `aviatrix_tls_dedup`, `aviatrix_tls_fields`, `aviatrix_tls_posture_label`, `aviatrix_tls_level_label`.
+- **Upgrade note:** if you customized this app's navigation menu (a `local/data/ui/nav/default.xml`), the new menu entry won't appear. Add `<view name="crypto_posture" />` to your copy, or open `/app/aviatrix-security/crypto_posture`.
+
 ## Version 2.2.1
 
 - **App icon on Splunk 10:** the icon showed on a solid navy (or default gray) square in Splunk 10's side navigation. Splunk 10 paints the nav `color` behind the app icon, so the nav color is now `transparent`, and the icon and logo are rebuilt from the official Aviatrix mark on a transparent background. No dashboard changes.

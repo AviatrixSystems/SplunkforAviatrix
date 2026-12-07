@@ -1,5 +1,12 @@
 # Aviatrix Add-on for Splunk - Release Notes
 
+## Version 2.3.0
+
+- **New sourcetype: `aviatrix:firewall:tls`**: TLS ClientHello records from the DCF 10.2+ L4 path. L7 events carry the same fields on `aviatrix:firewall:l7`. Fields follow ECS/OpenTelemetry: `tls.client.*` holds what the client *offered* (`server_name`, `supported_versions`, `supported_ciphers`, `supported_groups`, `key_share_groups`, `signature_algorithms`, `alpn`; `ja4` and `ech_present` on L7). `aviatrix.tls.*` holds the connector's posture fields. The TA never reports negotiated values: DCF logs the ClientHello only.
+- **TLS short names** on both sourcetypes: `tls_server_name`, `tls_client_versions`, `tls_client_groups`, `tls_client_key_shares`, `tls_max_version`, `tls_offers_legacy`, `tls_weak_cipher`, `tls_weak_ciphers`, `tls_pqc` and `tls_posture` (`pqc_ready`, `pqc_capable`, `pqc_draft`, `classical`, `legacy`, `unknown`), plus `tls_parse_confidence`. Each uses the connector's value when present and otherwise derives it from the offered fields, so a connector that sends only `tls.client.*` still gets a posture.
+- **New event type `aviatrix_tls`**, tagged `network` and `tls`. It is deliberately not tagged `communicate`: the connection is already counted by its L4/L7 flow event, so CIM Network_Traffic doesn't count it twice.
+- Requires Aviatrix DCF 10.2+ with TLS logging enabled on the rule, and a SIEM connector that sends the TLS fields. Existing sourcetypes are unchanged.
+
 ## Version 2.2.1
 
 - New app icon and logo built from the official Aviatrix mark on a transparent background (`tools/brand/build_icons.py`). Icons are sharper at small sizes in Splunk 10's side navigation.

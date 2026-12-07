@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Send synthetic DCF TLS ClientHello events to Splunk HEC, shaped like the SIEM
 connector's output (ECS/OTel tls.client.* + aviatrix.tls.*), for building and
-rehearsing the Crypto Posture dashboard before real 10.2 traffic is flowing.
+rehearsing the Cryptography dashboard before real 10.2 traffic is flowing.
 
     export SPLUNK_HEC_TOKEN=...
     python3 tools/tls/send_sample_events.py --hec https://host:8088 --backfill 60

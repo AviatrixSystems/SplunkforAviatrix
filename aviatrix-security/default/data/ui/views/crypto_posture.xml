@@ -1,9 +1,9 @@
 <dashboard version="2" theme="dark">
-  <label>Crypto Posture</label>
+  <label>Cryptography</label>
   <description>Example dashboard: post-quantum readiness of every client and endpoint, from what clients offer in DCF TLS ClientHello logs (10.2+). No agents, no decryption.</description>
   <definition><![CDATA[
 {
-  "title": "Crypto Posture",
+  "title": "Cryptography",
   "description": "Example dashboard: post-quantum readiness of every client and endpoint, from what clients offer in DCF TLS ClientHello logs (10.2+). No agents, no decryption.",
   "inputs": {
     "input_time": {

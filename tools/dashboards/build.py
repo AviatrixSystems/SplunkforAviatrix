@@ -733,7 +733,7 @@ TLS_STS = '(sourcetype="aviatrix:firewall:tls" OR sourcetype="aviatrix:firewall:
 
 
 def crypto():
-    d = Dashboard("crypto_posture", "Crypto Posture",
+    d = Dashboard("crypto_posture", "Cryptography",
                   "Example dashboard: post-quantum readiness of every client and endpoint, from what clients offer in DCF "
                   "TLS ClientHello logs (10.2+). No agents, no decryption.",
                   time_default="-15m,now")
