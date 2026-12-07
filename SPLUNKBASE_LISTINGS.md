@@ -11,20 +11,21 @@ apps do. Screenshots for the app listing are generated into
 
 ### Short description
 
-SOC dashboards for Aviatrix Distributed Cloud Firewall: traffic outcomes (including "would block" monitor-mode denies), ranked notable detections, IDS/IPS threats with MITRE ATT&CK, L7 policy, gateway health, controller audit and User VPN. Built in Dashboard Studio for Splunk 9.0+ and 10.x.
+SOC dashboards for Aviatrix Distributed Cloud Firewall: traffic outcomes (including "would block" monitor-mode denies), ranked notable detections, IDS/IPS threats with MITRE ATT&CK, L7 policy, post-quantum TLS readiness, gateway health, controller audit and User VPN. Built in Dashboard Studio for Splunk 9.0+ and 10.x.
 
 ### Summary
 
-Security analytics for Aviatrix Distributed Cloud Firewall (DCF), built for SOC and SIEM teams. Seven Dashboard Studio dashboards turn DCF, IDS, gateway, controller and User VPN logs into triage-ready views.
+Security analytics for Aviatrix Distributed Cloud Firewall (DCF), built for SOC and SIEM teams. Eight Dashboard Studio dashboards turn DCF, IDS, gateway, controller and User VPN logs into triage-ready views.
 
 Highlights:
 - Security Overview with a ranked Notable activity table: port scans and host sweeps, internet ingress allowed only by the DCF default rule, egress allowed only by monitor mode, IDS/IPS threats, logging/identity/policy changes on the controller, multi-country VPN logins, large VPN transfers and tunnels down.
 - A "Would block" outcome everywhere: denies from monitor-mode rules are shown apart from enforced blocks, so policy rollout gaps are visible before you enforce.
 - Threat Detection combining Suricata IDS with DCF L7 inline IPS, pivoted on the affected workload and the external peer, with MITRE ATT&CK tactics.
+- Cryptography (new in 2.3): post-quantum readiness of every client from DCF 10.2 TLS ClientHello logs, with no agents and no decryption. Shows weak clients, legacy TLS, outdated Kyber drafts, third-party vendors by domain, and an alert for new legacy TLS clients.
 - Fast over long time ranges: the bundled Aviatrix_Traffic data model serves the firewall panels through tstats (turn on its acceleration).
 - Responsive layout that fills the screen on Splunk 9.4 and Splunk 10.
 
-Requires the Aviatrix Add-on for Splunk (TA-aviatrix) 2.2.0 or later.
+Requires the Aviatrix Add-on for Splunk (TA-aviatrix) 2.2.0 or later (2.3.0 for Cryptography).
 
 ### Details
 
@@ -33,7 +34,7 @@ Requires the Aviatrix Add-on for Splunk (TA-aviatrix) 2.2.0 or later.
 
 Aviatrix Security turns Aviatrix Distributed Cloud Firewall (DCF) logs into SOC workflows: what was allowed, what was blocked, what *would* be blocked once monitor-mode rules are enforced, which workloads are involved in threats, and which controller changes matter for security.
 
-Version 2.2 is a full rebuild in Dashboard Studio (Splunk 9.0+, tested on 9.4 and 10.6).
+Built in Dashboard Studio (Splunk 9.0+, tested on 9.4 and 10.6). Version 2.3 adds the Cryptography dashboard for post-quantum readiness.
 
 ## Dashboards
 
@@ -49,6 +50,8 @@ Version 2.2 is a full rebuild in Dashboard Studio (Splunk 9.0+, tested on 9.4 an
 
 **Audit Trail**: who created, modified or deleted what on the Aviatrix Controller, when (off-hours punchcard), from where, whether it worked (grouped by AVXERR error code), and which changes are security-relevant (logging, identity, policy).
 
+**Cryptography**: post-quantum readiness from what clients offer in DCF 10.2+ TLS ClientHello logs (no agents, no decryption). Weak clients by gateway, client and TLS stack, a live posture chart, drift (new clients, outdated Kyber drafts, legacy TLS), and third-party vendors rolled up by domain. Client offers only: DCF does not log what the server negotiated. Includes the "Aviatrix - New legacy TLS client" alert (disabled by default).
+
 **VPN Sessions**: open sessions, users, client platforms and locations, and sessions worth a look (multiple countries, transfers over 1 GB, very long sessions, many client IPs).
 
 ## Data
@@ -57,6 +60,7 @@ Version 2.2 is a full rebuild in Dashboard Studio (Splunk 9.0+, tested on 9.4 an
 |---|---|
 | aviatrix:firewall:l4 | DCF L4 micro-segmentation |
 | aviatrix:firewall:l7 | DCF L7 TLS/SNI inspection and inline IDS/IPS |
+| aviatrix:firewall:tls | DCF 10.2+ TLS ClientHello records (L4 path) |
 | aviatrix:ids | Suricata IDS alerts (EVE JSON) |
 | aviatrix:gateway:network | Gateway network statistics |
 | aviatrix:gateway:system | Gateway CPU, memory and disk |
@@ -100,7 +104,7 @@ Acceleration ships turned off (a Splunk Cloud requirement). The CIM add-on is op
 
 - Check the `aviatrix_index` macro points at the index holding Aviatrix data (default `index=main`).
 - Confirm data and sourcetypes: `` `aviatrix_index` sourcetype=aviatrix:* | stats count by sourcetype ``. Events must use the per-type sourcetypes (for example aviatrix:firewall:l4), not a single generic HEC sourcetype.
-- Make sure TA-aviatrix 2.2.0+ is installed and Splunk was restarted after installing it.
+- Make sure TA-aviatrix 2.2.0+ (2.3.0+ for Cryptography) is installed and Splunk was restarted after installing it.
 
 ## Long time ranges are slow
 
@@ -121,7 +125,7 @@ Legacy FQDN egress filter logs are deprecated as of 2.2.0. The add-on still pars
 
 ### Short description
 
-Field extractions, lookups and CIM mapping for Aviatrix Distributed Cloud Firewall, IDS, gateway, tunnel, controller audit and User VPN logs sent to Splunk HEC by the Aviatrix SIEM connector.
+Field extractions, lookups and CIM mapping for Aviatrix Distributed Cloud Firewall (including DCF 10.2 TLS ClientHello), IDS, gateway, tunnel, controller audit and User VPN logs sent to Splunk HEC by the Aviatrix SIEM connector.
 
 ### Summary
 
@@ -129,6 +133,7 @@ The Aviatrix Add-on for Splunk normalizes Aviatrix logs for search, Enterprise S
 
 - CIM Network Traffic (DCF L4 and L7), Intrusion Detection (Suricata), Change (controller audit), Performance (gateways), Network Sessions and Authentication (User VPN).
 - Traffic outcome normalization, including monitor-mode denies (action=allowed, action_cim=blocked, policy_mode=monitor).
+- DCF 10.2+ TLS ClientHello fields (ECS/OpenTelemetry tls.client.*) with a post-quantum posture per connection.
 - Suricata EVE support (nested or flattened) with MITRE ATT&CK fields from rule metadata.
 - Cleans up connector placeholders and parses fields the connector drops (rates with units, FQDN drop reasons, controller error codes).
 
@@ -147,6 +152,7 @@ Search-time field extractions, event types, tags and lookups for Aviatrix logs s
 |---|---|---|
 | aviatrix:firewall:l4 | DCF L4 micro-segmentation | Network Traffic |
 | aviatrix:firewall:l7 | DCF L7 TLS/SNI inspection, inline IDS/IPS | Network Traffic |
+| aviatrix:firewall:tls | DCF 10.2+ TLS ClientHello (L4 path) | tags network, tls |
 | aviatrix:ids | Suricata IDS alerts (EVE JSON) | Intrusion Detection |
 | aviatrix:gateway:network | Gateway network statistics | Performance |
 | aviatrix:gateway:system | Gateway CPU, memory, disk | Performance |
@@ -158,6 +164,7 @@ Search-time field extractions, event types, tags and lookups for Aviatrix logs s
 ## Key fields
 
 - **Firewall**: `action` (allowed/blocked; monitor-mode denies are allowed), `action_cim` (policy verdict), `vendor_action`, `policy_mode`, `session_phase`, `l7_event_class`, `src`, `dest`, `dest_port`, `transport`, `rule`.
+- **TLS**: `tls.client.*` (offered versions, ciphers, groups, key shares, SNI), `tls_posture` (pqc_ready, pqc_capable, pqc_draft, classical, legacy), `tls_max_version`, `tls_offers_legacy`, `tls_weak_ciphers`.
 - **IDS**: `signature`, `signature_id`, `severity` / `severity_id`, `category`, `mitre_tactic`, `mitre_technique`, `app`, `tls_sni`.
 - **Audit**: `action` (created/modified/deleted/read), `command`, `object`, `object_category`, `user`, `src`, `status`, `error_code`, `error_message`.
 - **VPN**: `user`, `src` (client public IP), `dest_ip` (virtual IP), `dvc`, `duration`, `bytes_in` / `bytes_out`.

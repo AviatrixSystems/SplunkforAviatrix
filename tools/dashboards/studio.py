@@ -37,9 +37,19 @@ TEXT = {
     "created": "#4cc94c", "modified": "#86b6ef", "deleted": "#ff8a85", "read": "#898781",
     "active": "#4cc94c", "disconnected": "#898781",
 }
+POSTURE_TEXT = {
+    "Post-quantum ready": "#4cc94c", "Post-quantum capable": "#4fd1d1", "Classical": "#fab219",
+    "Outdated PQC draft": "#b3aaf2", "Legacy": "#ff8a85", "Unknown": "#c3c2b7",
+    "Decrypt candidate": "#86b6ef", "Exclude": "#c3c2b7", "Decide (ECH)": "#fab219",
+    "high": "#c3c2b7", "low": "#898781",
+}
 CATEGORICAL = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"]
 OUTCOME_COLORS = {"Allowed": ALLOWED, "Would block": MONITOR, "Blocked": BLOCKED}
 DIRECTION_COLORS = {"East-west": "#199e70", "Egress": "#3987e5", "Ingress": "#d55181"}
+# Crypto posture (TLS ClientHello offers): PQC ready green, PQC capable teal,
+# classical amber, obsolete PQC draft purple, legacy red, unknown grey.
+POSTURE_COLORS = {"Post-quantum ready": GOOD, "Post-quantum capable": "#1fa3a3", "Classical": MONITOR,
+                  "Outdated PQC draft": "#9085e9", "Legacy": BLOCKED, "Unknown": "#6b6f76"}
 VERB_COLORS = {"created": "#199e70", "modified": "#3987e5", "deleted": "#d03b3b", "read": "#6b6f76", "unknown": "#9085e9"}
 
 # ---------------------------------------------------------------- grid
@@ -225,15 +235,20 @@ def kpi(title, ds, color=INK, alert_color=None, description=None, unit=None, pre
     return v
 
 
-def stat(title, ds, field="value", color=INK, description=None, unit=None, precision=0):
-    """A single number with no sparkline (for values that are not counts over time)."""
+def stat(title, ds, field="value", color=INK, description=None, unit=None, precision=0, alert_color=None,
+         separators=True):
+    """A single number with no sparkline (for values that are not counts over time).
+    alert_color: color the number when it is 1 or more."""
     opts = {"majorValue": f'> primary | seriesByName("{field}") | lastPoint()', "trendDisplay": "off",
             "sparklineDisplay": "off", "majorColor": color, "backgroundColor": "transparent",
-            "numberPrecision": precision, "shouldUseThousandSeparators": True, "majorFontSize": 34}
+            "numberPrecision": precision, "shouldUseThousandSeparators": separators, "majorFontSize": 34}
     if unit:
         opts["unit"] = unit
         opts["unitPosition"] = "after"
     v = {"type": "splunk.singlevalue", "title": title, "dataSources": {"primary": ds}, "options": opts}
+    if alert_color:
+        opts["majorColor"] = "> majorValue | rangeValue(alertColors)"
+        v["context"] = {"alertColors": [{"to": 1, "value": INK}, {"from": 1, "value": alert_color}]}
     if description:
         v["description"] = description
     return v

@@ -32,6 +32,7 @@ Field extractions, lookups, and CIM data normalization for Aviatrix logs ingeste
 | `aviatrix:gateway:system` | Gateway CPU/memory/disk statistics |
 | `aviatrix:controller:audit` | Controller API audit logs |
 | `aviatrix:vpn:session` | User VPN session connect/disconnect |
+| `aviatrix:firewall:tls` | DCF 10.2+ TLS ClientHello records from the L4 path (2.3.0+) |
 
 **CIM data models:** Network Traffic, Intrusion Detection, Change Analysis, Performance, Network Sessions, Authentication
 
@@ -48,10 +49,36 @@ Pre-built dashboards for monitoring Aviatrix Cloud Firewall activity.
 - **Gateway Health** -- CPU, memory, disk, network throughput per gateway
 - **Audit Trail** -- Controller API changes, user activity, success/failure tracking
 - **VPN Sessions** -- User VPN connections: open sessions, top users by time and data, client versions, source locations
+- **Cryptography** (example dashboard, 2.3.0) -- post-quantum readiness from DCF 10.2 TLS ClientHello logging: weak clients by gateway and client, client TLS stacks, third-party vendors by domain, live posture, drift, legacy TLS offenders. See [Cryptography](#cryptography-dcf-102-tls-clienthello-logging) below.
 
 ## Log Ingestion
 
 These apps are designed to work with the [Aviatrix SIEM Connector](https://github.com/AviatrixSystems/aviatrix-siem-connector), which parses Aviatrix Syslog messages and posts them to Splunk via HEC (HTTP Event Collector).
+
+## Cryptography (DCF 10.2 TLS ClientHello logging)
+
+DCF 10.2 can log what each client **offers** in its TLS ClientHello (versions, ciphers, key-exchange groups, key shares, ALPN, SNI; on L7 also JA4 and ECH). It never logs the negotiated values or the server certificate, so the dashboard rates **client-side** readiness only. Enable it per rule: a TLS profile with `tls_log_fields_extension = ["TLS_LOG_FIELDS_ALL"]` on a rule with logging on.
+
+The SIEM connector normalizes the records to ECS/OpenTelemetry `tls.client.*` (offered values) plus `aviatrix.tls.*` (posture). L4 records arrive as `aviatrix:firewall:tls`; L7 events keep `aviatrix:firewall:l7` and gain the same fields. The TA exposes short search names (`tls_posture`, `tls_max_version`, `tls_pqc`, `tls_client_groups`, ...) and derives the posture itself when the connector did not.
+
+| `tls_posture` | Meaning |
+|---|---|
+| `pqc_ready` | hybrid/pure ML-KEM key share sent (e.g. X25519MLKEM768) |
+| `pqc_capable` | ML-KEM listed in supported groups, no key share |
+| `pqc_draft` | only the obsolete X25519Kyber768Draft00 |
+| `classical` | TLS 1.2/1.3 with classical key exchange |
+| `legacy` | SSLv3/TLS 1.0/1.1 offered, or a weak cipher (RC4, 3DES, NULL, EXPORT, anon) |
+| `unknown` | nothing parsable |
+
+L4 records are parsed from the first packet of the ClientHello. When one has no key share and the ClientHello was cut short (the gateway's `CLIENT_HELLO_TRUNCATED` flag on 10.2.0-1000.2086+, `tls_client_hello_truncated`; without the flag, a TLS 1.3 offer), it is marked `tls_parse_confidence=low` and left out of the PQC-ready KPI. Truncation alone is not low: large ML-KEM ClientHellos are truncated but keep their group ids.
+
+**No enrichment required.** The dashboard identifies clients by IP and the DCF gateway that logged them (gateways map back to their VPC/VNet and cloud account), and servers by TLS server name, else destination IP; both are tagged internal/external. Workload and dependency names are planned for the log pipeline, not the app.
+
+**Weak clients, not negotiated traffic.** DCF logs the ClientHello only, so the dashboard reports what each client offers. A *weak client* (an active TLS stack with no post-quantum key share) can never negotiate post-quantum, so its connections are certainly not post-quantum; a client that offers a PQ key share gets PQ only if the server supports it, which DCF does not see. The dashboard therefore shows "Connections certainly not post-quantum" (a fact) and "Connections with a PQ offer" (an upper bound), and makes no claim about servers.
+
+**Alert:** `Aviatrix - New legacy TLS client` (ships disabled) fires when a client starts offering legacy TLS after 5+ quiet minutes.
+
+**Sample data:** `tools/tls/send_sample_events.py` sends contract-shaped events for the demo personas to HEC (`--backfill`, `--live`, `--flip-after`, `--regression-after`).
 
 ## Requirements
 

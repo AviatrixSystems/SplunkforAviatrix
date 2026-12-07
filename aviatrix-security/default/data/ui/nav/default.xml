@@ -5,6 +5,7 @@
     <view name="threat_detection" />
     <view name="policy_enforcement" />
     <view name="vpn_sessions" />
+    <view name="crypto_posture" />
   </collection>
   <collection label="Operations">
     <view name="gateway_health" />
